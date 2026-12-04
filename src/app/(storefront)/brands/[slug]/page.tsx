@@ -42,6 +42,7 @@ export async function generateMetadata({ params, searchParams }: BrandPageProps)
       : `خرید محصولات ${brandLanding.brand.name} اصل | قیمت و موجودی | اویل‌بار`,
     description: seo.intro,
     imageUrl: brandLanding.brand.imageUrl,
+    noindex: page > 1,
   });
 }
 

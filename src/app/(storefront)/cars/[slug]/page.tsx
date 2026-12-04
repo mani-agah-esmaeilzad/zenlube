@@ -14,7 +14,13 @@ import { resolveCarOilCapacityLabel } from "@/lib/car-manual-overrides";
 import { getCarBySlug, getRelatedBlogPostsForCar, getSiblingCars } from "@/lib/data";
 import { resolveProductPricing } from "@/lib/pricing";
 import { StructuredData } from "@/components/seo/structured-data";
-import { buildBreadcrumbStructuredData, buildCarPageMetadata, SITE_URL } from "@/lib/seo";
+import {
+  buildBreadcrumbStructuredData,
+  buildCarPageMetadata,
+  buildCarPageStructuredData,
+  buildFaqStructuredData,
+  SITE_URL,
+} from "@/lib/seo";
 
 type CarPageProps = {
   params: Promise<{ slug: string }>;
@@ -168,6 +174,8 @@ export default async function CarDetailPage({ params }: CarPageProps) {
         { name: "دفترچه خودروها", url: `${SITE_URL}/cars` },
         { name: title, url: `${SITE_URL}/cars/${encodeURIComponent(car.slug)}` },
       ])} />
+      <StructuredData data={buildCarPageStructuredData(car)} />
+      <StructuredData data={buildFaqStructuredData(faqs.map(([question, answer]) => ({ question, answer })))} />
       <EngagementTracker entityType="car" entityId={car.id} eventType="notebook_view" metadata={{ slug: car.slug }} />
 
       <Breadcrumb items={[{ href: "/", label: "خانه" }, { href: "/cars", label: "دفترچه خودروها" }, { label: title }]} />

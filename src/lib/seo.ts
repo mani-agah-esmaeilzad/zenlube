@@ -193,6 +193,82 @@ export function buildCarPageMetadata(car: {
 }
 
 /**
+ * Machine-readable entity data for vehicle guide pages. This deliberately
+ * describes the vehicle/guide itself (not a product offer), so it does not
+ * affect product rich results or the Torob catalogue.
+ */
+export function buildCarPageStructuredData(input: {
+  slug: string;
+  manufacturer: string;
+  model: string;
+  generation?: string | null;
+  engineCode?: string | null;
+  engineType?: string | null;
+  yearFrom?: number | null;
+  yearTo?: number | null;
+  viscosity?: string | null;
+  specification?: string | null;
+}) {
+  const url = `${SITE_URL}/cars/${encodeURIComponent(input.slug)}`;
+  const name = [input.manufacturer, input.model, input.generation].filter(Boolean).join(" ");
+  const years = input.yearFrom || input.yearTo
+    ? `${input.yearFrom ?? ""}${input.yearTo ? `–${input.yearTo}` : ""}`
+    : undefined;
+  const properties = [
+    input.engineCode ? { name: "کد موتور", value: input.engineCode } : null,
+    input.engineType ? { name: "نوع موتور", value: input.engineType } : null,
+    input.viscosity ? { name: "گرانروی روغن موتور", value: input.viscosity } : null,
+    input.specification ? { name: "استاندارد روغن موتور", value: input.specification } : null,
+  ].filter(Boolean);
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Vehicle",
+    "@id": `${url}#vehicle`,
+    name,
+    url,
+    inLanguage: "fa-IR",
+    brand: { "@type": "Brand", name: input.manufacturer },
+    model: input.model,
+    ...(input.generation ? { vehicleConfiguration: input.generation } : {}),
+    ...(years ? { modelDate: years } : {}),
+    ...(properties.length ? { additionalProperty: properties.map((property) => ({ "@type": "PropertyValue", ...property })) } : {}),
+  };
+}
+
+export function buildFaqStructuredData(items: Array<{ question: string; answer: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: { "@type": "Answer", text: item.answer },
+    })),
+  };
+}
+
+export function buildItemListStructuredData(input: {
+  name: string;
+  pathname: string;
+  items: Array<{ name: string; pathname: string }>;
+}) {
+  const url = new URL(input.pathname, `${SITE_URL}/`).toString();
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: input.name,
+    url,
+    itemListElement: input.items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      url: new URL(item.pathname, `${SITE_URL}/`).toString(),
+    })),
+  };
+}
+
+/**
  * Keeps product crawlers pinned to the current product's canonical URL and
  * primary image. Without product-level social metadata, image crawlers may
  * treat images from the related-products rail as gallery media.

@@ -6,7 +6,8 @@ import { Pagination } from "@/components/ui/pagination";
 import { StorefrontPageIntro } from "@/components/ui/storefront-page-intro";
 import { getCarHierarchy, getPaginatedCarsWithProducts } from "@/lib/data";
 import { getPaginationParams } from "@/lib/pagination";
-import { buildCollectionMetadata } from "@/lib/seo";
+import { buildCollectionMetadata, buildItemListStructuredData } from "@/lib/seo";
+import { StructuredData } from "@/components/seo/structured-data";
 
 type CarsPageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -92,6 +93,15 @@ export default async function CarsPage({ searchParams }: CarsPageProps) {
 
   return (
     <div className="container-zen space-y-6 py-5 sm:py-6 md:py-8">
+      {showPopularGuides ? (
+        <StructuredData
+          data={buildItemListStructuredData({
+            name: "راهنمای مدل‌های پرجستجوی خودرو در اویل‌بار",
+            pathname: "/cars",
+            items: popularCarGuides.map((guide) => ({ name: guide.title, pathname: guide.href })),
+          })}
+        />
+      ) : null}
       <StorefrontPageIntro
         compact
         actions={(

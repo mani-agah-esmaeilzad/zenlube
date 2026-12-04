@@ -15,6 +15,11 @@ type CarsPageProps = {
 
 const popularCarGuides = [
   {
+    href: "/cars/mvm",
+    title: "دفترچه کامل خودروهای ام وی ام",
+    description: "راهنمای روغن و سرویس 110، 315، X22، X33، X55، X77 و نسخه‌های مرتبط",
+  },
+  {
     href: "/cars/mg-360",
     title: "مشخصات کامل ام جی 360",
     description: "مقایسه نسخه‌های دنده‌ای، اتومات و توربو همراه اطلاعات فنی و دفترچه سرویس",

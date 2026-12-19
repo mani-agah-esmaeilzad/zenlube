@@ -4,7 +4,7 @@ import Link from "next/link";
 import { WishlistButton } from "@/components/product/wishlist-button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatProductCardPrice, getProductCardContent } from "@/lib/product-card-content";
-import { resolveProductPricing } from "@/lib/pricing";
+import { getCashPriceBreakdown } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import type { ProductWithRelations } from "@/types/catalog";
 
@@ -15,8 +15,8 @@ type ProductCardProps = {
 
 export function ProductCard({ product, priority = false }: ProductCardProps) {
   const content = getProductCardContent(product);
-  const pricing = resolveProductPricing(product);
-  const isAvailable = product.stock > 0 && pricing.effectivePrice > 0;
+  const pricing = getCashPriceBreakdown(product);
+  const isAvailable = product.stock > 0 && pricing.cashPrice > 0;
   const href = `/products/${product.slug}`;
   const hasPaddedPhoto = product.imageUrl?.includes("/products/persia-sign/up-to-5-450ml") ?? false;
 
@@ -53,9 +53,9 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             sizes="(max-width:639px) 104px, (max-width:1023px) 50vw, (max-width:1535px) 33vw, 280px"
             src={product.imageUrl}
           />
-          {pricing.hasDiscount && isAvailable ? (
+          {isAvailable ? (
             <div className="absolute right-2 top-2 hidden sm:block">
-              <StatusPill className="px-2 py-0.5 text-[10px]" tone="warning">{pricing.label}</StatusPill>
+              <StatusPill className="px-2 py-0.5 text-[10px]" tone="warning">{pricing.displayDiscountLabel}</StatusPill>
             </div>
           ) : null}
         </Link>
@@ -101,15 +101,15 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
         </Link>
         {isAvailable ? (
           <div className="min-w-0 text-left" data-product-price>
-            {pricing.hasDiscount ? (
+            {pricing.displayDiscountAmount > 0 ? (
               <del className="mb-0.5 block text-[11px] text-text-soft">
-                <bdi dir="ltr">{formatProductCardPrice(pricing.basePrice)}</bdi> ریال
+                <bdi dir="ltr">{formatProductCardPrice(pricing.cashListPrice)}</bdi> ریال
               </del>
             ) : null}
             <p className="inline-flex max-w-full items-baseline gap-1.5 whitespace-nowrap" dir="ltr">
               <span className="text-[11px] font-medium text-text-muted" dir="rtl">ریال</span>
               <bdi className="text-xl font-extrabold leading-8 text-text-strong sm:text-[22px]" dir="ltr">
-                {formatProductCardPrice(pricing.effectivePrice)}
+                {formatProductCardPrice(pricing.cashPrice)}
               </bdi>
             </p>
           </div>

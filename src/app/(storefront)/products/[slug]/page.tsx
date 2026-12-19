@@ -27,7 +27,7 @@ import {
   extractEnglishProductLabel,
 } from "@/lib/product-detail";
 import prisma from "@/lib/prisma";
-import { resolveProductPricing } from "@/lib/pricing";
+import { getCashPriceBreakdown } from "@/lib/pricing";
 import { buildBreadcrumbStructuredData, buildProductPageMetadata, buildProductStructuredData, hasProductRichResultData, SITE_URL } from "@/lib/seo";
 import { cleanProductDescription } from "@/lib/product-description";
 import { getAppSession } from "@/lib/session";
@@ -130,8 +130,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
         orderBy: [{ isFeatured: "desc" }, { reviewCount: "desc" }, { updatedAt: "desc" }],
       });
   const baseUrl = SITE_URL;
-  const pricing = resolveProductPricing(product);
-  const isAvailable = product.stock > 0 && pricing.effectivePrice > 0;
+  const pricing = getCashPriceBreakdown(product);
+  const isAvailable = product.stock > 0 && pricing.cashPrice > 0;
   const galleryItems = buildProductGalleryItems(product);
   const hasGalleryMedia = galleryItems.length > 0;
   const specRows = buildProductSpecRows(product);
@@ -159,7 +159,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     imageUrl: product.imageUrl,
     inStock: isAvailable,
     name: product.name,
-    price: pricing.effectivePrice,
+    price: pricing.cashPrice,
     reviewCount: product.reviewCount,
     sku: product.sku,
     slug: product.slug,
@@ -259,10 +259,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
             <ProductPurchasePanel
               compareHref="/products/compare"
               isAvailable={isAvailable}
-              originalPrice={pricing.hasDiscount ? pricing.basePrice : null}
-              price={pricing.effectivePrice}
+              originalPrice={pricing.displayDiscountAmount > 0 ? pricing.cashListPrice : null}
+              price={pricing.cashPrice}
               productId={product.id}
-              promotionLabel={pricing.promotionActive ? pricing.label : null}
+              promotionLabel={pricing.displayDiscountAmount > 0 ? pricing.displayDiscountLabel : null}
               stock={product.stock}
               wishlistActive={Boolean(wishlistItem)}
             />

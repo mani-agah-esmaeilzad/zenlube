@@ -16,6 +16,9 @@ export type ProductPricingInput = {
   promotion?: ProductPromotionLike;
 };
 
+/** Cash checkout remains the source price; Torob Pay/list price is derived. */
+export const CASH_PRICE_MARKUP_PERCENT = 30;
+
 export const promotionKindLabels: Record<"SALE" | "OCTANE" | "RACING_FUEL", string> = {
   SALE: "فروش ویژه",
   OCTANE: "اکتان و مکمل سوخت",
@@ -59,6 +62,28 @@ export function resolveProductPricing(product: ProductPricingInput, now = new Da
     promotionActive,
     kind,
     label: product.promotion?.label?.trim() || promotionKindLabels[kind],
+  } as const;
+}
+
+export function getCashPriceBreakdown(product: ProductPricingInput, now = new Date()) {
+  const pricing = resolveProductPricing(product, now);
+  const cashPrice = pricing.effectivePrice;
+  // Existing product promotions remain authoritative; the cash markup must
+  // never stack on top of a manually configured special offer.
+  const cashDiscountAmount = !pricing.promotionActive && cashPrice > 0
+    ? Math.round((cashPrice * CASH_PRICE_MARKUP_PERCENT) / 100)
+    : 0;
+  const displayDiscountAmount = pricing.promotionActive
+    ? Math.max(0, pricing.basePrice - cashPrice)
+    : cashDiscountAmount;
+
+  return {
+    ...pricing,
+    cashPrice,
+    cashListPrice: pricing.promotionActive ? pricing.basePrice : cashPrice + cashDiscountAmount,
+    cashDiscountAmount,
+    displayDiscountAmount,
+    displayDiscountLabel: pricing.promotionActive ? pricing.label : "تخفیف نقدی",
   } as const;
 }
 

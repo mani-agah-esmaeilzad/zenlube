@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isBuyableProduct, isPromotionActive, resolveProductPricing } from "@/lib/pricing";
+import { getCashPriceBreakdown, isBuyableProduct, isPromotionActive, resolveProductPricing } from "@/lib/pricing";
 
 const now = new Date("2026-09-01T12:00:00.000Z");
 
@@ -35,4 +35,14 @@ test("promotion boundaries are inclusive and buyability requires stock and price
   assert.equal(isBuyableProduct({ price: 100_000, stock: 1 }, now), true);
   assert.equal(isBuyableProduct({ price: 100_000, stock: 0 }, now), false);
   assert.equal(isBuyableProduct({ price: 0, stock: 10 }, now), false);
+});
+
+test("cash discount is derived from each product's current cash price", () => {
+  const oneMillion = getCashPriceBreakdown({ price: 1_000_000 });
+  const onePointTwoMillion = getCashPriceBreakdown({ price: 1_200_000 });
+
+  assert.equal(oneMillion.cashListPrice, 1_300_000);
+  assert.equal(oneMillion.cashDiscountAmount, 300_000);
+  assert.equal(onePointTwoMillion.cashListPrice, 1_560_000);
+  assert.equal(onePointTwoMillion.cashDiscountAmount, 360_000);
 });

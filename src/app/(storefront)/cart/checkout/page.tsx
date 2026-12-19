@@ -7,7 +7,7 @@ import { StorefrontPageIntro } from "@/components/ui/storefront-page-intro";
 import { config } from "@/lib/config";
 import prisma from "@/lib/prisma";
 import { getCashPriceBreakdown } from "@/lib/pricing";
-import { isTorobPayConfigured } from "@/lib/payments/torobpay";
+import { getTorobPayEligibility, isTorobPayConfigured } from "@/lib/payments/torobpay";
 import { getShippingRolloutState } from "@/lib/shipping/rollout";
 import { formatPrice } from "@/lib/utils";
 import { getAppSession } from "@/lib/session";
@@ -70,6 +70,15 @@ export default async function CheckoutPage() {
   });
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const torobPaySubtotal = items.reduce((sum, item) => sum + item.torobPrice * item.quantity, 0);
+  let torobPayEnabled = false;
+  if (isTorobPayConfigured()) {
+    try {
+      torobPayEnabled = (await getTorobPayEligibility(torobPaySubtotal)).eligible;
+    } catch {
+      torobPayEnabled = false;
+    }
+  }
 
   return (
     <div className="container-zen space-y-5 py-5 sm:space-y-6 sm:py-6 md:py-8">
@@ -88,7 +97,7 @@ export default async function CheckoutPage() {
         checkoutIdempotencyKey={randomUUID()}
         shippingMode={shippingRollout.mode}
         shippingFulfillmentMode={config.SHIPPING_FULFILLMENT_MODE}
-        torobPayEnabled={isTorobPayConfigured()}
+        torobPayEnabled={torobPayEnabled}
         addresses={addresses.map((address) => ({
           id: address.id,
           label: address.label,

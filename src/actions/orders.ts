@@ -7,13 +7,19 @@ import { cookies } from "next/headers";
 
 import { Prisma } from "@/generated/prisma";
 import { appendOrderStatusEvent, calculateCouponDiscount } from "@/lib/commerce";
+import { isGuestAccountEmail, isPlaceholderAccountEmail } from "@/lib/account-email";
 import { config } from "@/lib/config";
 import { logger } from "@/lib/logger";
 import { requestExternalZarinpalPayment } from "@/lib/payments/payment-api";
+import {
+  buildTorobPayCartList,
+  getTorobPayEligibility,
+  requestTorobPayPayment,
+} from "@/lib/payments/torobpay";
 import { requestZarinpalPayment } from "@/lib/payments/zarinpal";
 import { normalizeIranPhone } from "@/lib/phone";
 import prisma from "@/lib/prisma";
-import { resolveProductPricing } from "@/lib/pricing";
+import { getCashPriceBreakdown } from "@/lib/pricing";
 import { getAppSession } from "@/lib/session";
 import { notifyMerchantOfNewOrder } from "@/lib/sms/merchant-order";
 import { normalizeIranPostalCode } from "@/lib/shipping/address";
@@ -57,6 +63,7 @@ type PaymentOrder = {
   email: string;
   phone: string;
   status: string;
+  paymentGateway: string;
 };
 
 const PAYMENT_REQUEST_TTL_MS = 2 * 60 * 1000;
@@ -109,8 +116,124 @@ async function resolveCheckoutShippingOptionId(input: {
   return option.id;
 }
 
+async function startTorobPayPayment(orderId: string) {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      items: { include: { product: { include: { category: true } } } },
+    },
+  });
+  if (!order || order.status !== "PENDING" || order.paymentGateway !== "TOROBPAY") {
+    throw new Error("این سفارش برای پرداخت ترب‌پی آماده نیست.");
+  }
+
+  const eligibility = await getTorobPayEligibility(safeIntegerMoney(order.total));
+  if (!eligibility.eligible) throw new Error("این مبلغ در حال حاضر برای پرداخت ترب‌پی واجد شرایط نیست.");
+
+  const callbackBase = config.TOROBPAY_CALLBACK_URL ?? `${config.NEXT_PUBLIC_APP_URL}/api/payments/torobpay/callback`;
+  const callbackUrl = `${callbackBase}${callbackBase.includes("?") ? "&" : "?"}orderId=${encodeURIComponent(order.id)}`;
+
+  const claim = await prisma.$transaction(async (tx) => {
+    const lockedOrders = await tx.$queryRaw<Array<{ status: string; paidAt: Date | null }>>(
+      Prisma.sql`SELECT "status"::text, "paidAt" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`,
+    );
+    const lockedOrder = lockedOrders[0];
+    if (!lockedOrder || lockedOrder.status !== "PENDING" || lockedOrder.paidAt) throw new Error("این سفارش در وضعیت پرداخت‌پذیر نیست.");
+
+    const reconciliation = await tx.paymentTransaction.findFirst({
+      where: { orderId: order.id, status: { in: [...PAYMENT_RECONCILIATION_STATUSES] } },
+      select: { id: true },
+    });
+    if (reconciliation) throw new Error("وضعیت این پرداخت در حال بررسی است؛ از ایجاد پرداخت جدید خودداری کنید.");
+
+    const active = await tx.paymentTransaction.findFirst({
+      where: { orderId: order.id, gateway: "torobpay", status: { in: [...ACTIVE_PAYMENT_STATUSES] } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, authority: true, requestResponse: true, status: true, updatedAt: true },
+    });
+    const isFresh = active ? isFreshPaymentAttempt(active) : false;
+    const reusableUrl = active && active.status !== "pending" && isFresh ? paymentUrlFromJson(active.requestResponse) : null;
+    if (active && isFresh && reusableUrl) return { transactionId: active.id, paymentUrl: reusableUrl };
+    if (active && isFresh) throw new Error("درخواست پرداخت قبلی در حال آماده‌سازی است؛ چند لحظه دیگر دوباره تلاش کنید.");
+    if (active) {
+      const abandoned = await tx.paymentTransaction.updateMany({
+        where: { id: active.id, status: { in: [...ACTIVE_PAYMENT_STATUSES] }, updatedAt: active.updatedAt },
+        data: { status: "request_abandoned", errorMessage: "درخواست پرداخت بدون پاسخ نهایی رها شد." },
+      });
+      if (abandoned.count !== 1) throw new Error("وضعیت پرداخت همزمان تغییر کرد؛ لطفاً دوباره تلاش کنید.");
+    }
+
+    const transaction = await tx.paymentTransaction.create({
+      data: {
+        orderId: order.id,
+        gateway: "torobpay",
+        amount: order.total,
+        currency: "IRR",
+        status: "pending",
+        requestPayload: { callbackUrl, paymentMethodTypeDto: "ONLINE_CREDIT" },
+      },
+    });
+    return { transactionId: transaction.id, paymentUrl: null as string | null };
+  });
+  if (claim.paymentUrl) return claim.paymentUrl;
+
+  try {
+    const totalBeforeCoupon = order.items.reduce((sum, item) => sum + safeIntegerMoney(item.price) * item.quantity, 0) + safeIntegerMoney(order.shippingCost);
+    const payment = await requestTorobPayPayment({
+      amount: safeIntegerMoney(order.total),
+      discountAmount: safeIntegerMoney(order.discountAmount),
+      mobile: order.phone,
+      returnURL: callbackUrl,
+      transactionId: order.id,
+      cartList: buildTorobPayCartList({
+        cartId: order.id,
+        totalAmount: totalBeforeCoupon,
+        shippingAmount: safeIntegerMoney(order.shippingCost),
+        items: order.items.map((item) => ({
+          id: item.productId,
+          name: item.product.name,
+          count: item.quantity,
+          amount: safeIntegerMoney(item.price) * item.quantity,
+          category: item.product.category.name,
+          commissionType: 0,
+        })),
+      }),
+      address: [order.address1, order.address2].filter(Boolean).join("، "),
+      postalCode: order.postalCode,
+      customerFullName: order.fullName,
+      city: order.city,
+      province: order.province,
+      registrationPhoneNumber: order.phone,
+    });
+
+    await prisma.$transaction(async (tx) => {
+      await tx.order.update({ where: { id: order.id }, data: { paymentAuthority: payment.paymentToken } });
+      await tx.paymentTransaction.update({
+        where: { id: claim.transactionId },
+        data: {
+          authority: payment.paymentToken,
+          status: "initiated",
+          requestResponse: { paymentUrl: payment.paymentPageUrl, paymentToken: payment.paymentToken },
+        },
+      });
+      await appendOrderStatusEvent(tx, {
+        orderId: order.id,
+        status: "PAYMENT_STARTED",
+        title: "انتقال به ترب‌پی",
+        detail: "درخواست پرداخت اعتباری ترب‌پی برای سفارش ثبت شد.",
+      });
+    });
+    return payment.paymentPageUrl;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "اتصال به ترب‌پی ناموفق بود.";
+    await prisma.paymentTransaction.update({ where: { id: claim.transactionId }, data: { status: "request_failed", errorMessage: message } }).catch(() => undefined);
+    throw error;
+  }
+}
+
 async function startPaymentForOrder(order: PaymentOrder) {
   if (order.status !== "PENDING") throw new Error("این سفارش در وضعیت پرداخت‌پذیر نیست.");
+  if (order.paymentGateway === "TOROBPAY") return startTorobPayPayment(order.id);
   const callbackBase = config.ZARINPAL_CALLBACK_URL ?? `${config.NEXT_PUBLIC_APP_URL}/api/payments/zarinpal/callback`;
   const callbackUrl = `${callbackBase}${callbackBase.includes("?") ? "&" : "?"}orderId=${encodeURIComponent(order.id)}`;
   const description = `پرداخت سفارش ${smsOrderNumber(order.id)} در Oilbar`;
@@ -253,6 +376,7 @@ export async function createCheckoutOrderAction(
       fullName: raw.fullName,
       email: raw.email,
       phone: raw.phone,
+      paymentGateway: raw.paymentGateway,
       address1: raw.address1,
       address2: raw.address2,
       cityCode: raw.cityCode,
@@ -285,9 +409,12 @@ export async function createCheckoutOrderAction(
 
     const existingOrder = await prisma.order.findUnique({
       where: { userId_checkoutIdempotencyKey: { userId, checkoutIdempotencyKey: input.checkoutIdempotencyKey } },
-      select: { id: true, total: true, email: true, phone: true, status: true, paymentMethod: true, shippingQuoteOptionId: true },
+      select: { id: true, total: true, email: true, phone: true, status: true, paymentMethod: true, paymentGateway: true, shippingQuoteOptionId: true },
     });
     if (existingOrder) {
+      if (existingOrder.paymentGateway !== input.paymentGateway) {
+        return { success: false, message: "روش پرداخت این تلاش قبلی با انتخاب فعلی یکسان نیست؛ صفحه را تازه‌سازی کنید." };
+      }
       if (existingOrder.shippingQuoteOptionId !== shippingOptionId) {
         return { success: false, message: "اطلاعات این تلاش پرداخت با سفارش ذخیره‌شده یکسان نیست." };
       }
@@ -345,7 +472,7 @@ export async function createCheckoutOrderAction(
 
       const freshCart = await tx.cart.findUnique({
         where: { id: validated.context.cart.id },
-        include: { items: { include: { product: { include: { promotion: true } } }, orderBy: { id: "asc" } } },
+        include: { items: { include: { product: { include: { promotion: true, category: true } } }, orderBy: { id: "asc" } } },
       });
       if (!freshCart || !freshCart.items.length) throw new Error("سبد خرید شما خالی است.");
 
@@ -354,11 +481,14 @@ export async function createCheckoutOrderAction(
         if (!isStorefrontVisibleProduct(item.product) || item.product.stock < item.quantity) {
           throw new Error(`موجودی محصول «${item.product.name}» کافی نیست.`);
         }
-        const unitPrice = safeIntegerMoney(resolveProductPricing(item.product, now).effectivePrice);
+        const pricing = getCashPriceBreakdown(item.product, now);
+        const unitPrice = safeIntegerMoney(pricing.cashPrice);
+        const torobPayUnitPrice = safeIntegerMoney(pricing.cashListPrice);
         if (unitPrice <= 0) throw new Error(`قیمت محصول «${item.product.name}» هنوز نهایی نشده است.`);
-        return { ...item, unitPrice };
+        return { ...item, unitPrice, torobPayUnitPrice };
       });
       const subtotal = pricedItems.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
+      const torobPaySubtotal = pricedItems.reduce((sum, item) => sum + item.torobPayUnitPrice * item.quantity, 0);
 
       let discountAmount = 0;
       let coupon: Awaited<ReturnType<typeof tx.coupon.findUnique>> = null;
@@ -377,10 +507,22 @@ export async function createCheckoutOrderAction(
       }
 
       const shippingCost = safeIntegerMoney(freshOption.customerCost);
-      const total = subtotal - discountAmount + shippingCost;
+      const total = (input.paymentGateway === "TOROBPAY" ? torobPaySubtotal : subtotal) - discountAmount + shippingCost;
       const location = validated.context.destinationLocation;
       const postalCode = normalizeIranPostalCode(input.postalCode);
       const hasLiquid = validated.context.items.some((item) => item.product.shippingIsLiquid);
+
+      const buyer = await tx.user.findUnique({ where: { id: userId }, select: { email: true, phone: true, name: true } });
+      if (buyer && isGuestAccountEmail(buyer.email)) {
+        // A guest's silent account takes the buyer's name and mobile, so a later SMS-code
+        // sign-in with that number opens this same account. A mobile that already belongs
+        // to another account is left alone: the order is placed without touching that account.
+        const phoneOwner = buyer.phone ? null : await tx.user.findUnique({ where: { phone: normalizedPhone }, select: { id: true } });
+        await tx.user.update({
+          where: { id: userId },
+          data: { name: buyer.name ?? input.fullName, ...(!buyer.phone && !phoneOwner ? { phone: normalizedPhone } : {}) },
+        });
+      }
 
       const order = await tx.order.create({
         data: {
@@ -389,7 +531,7 @@ export async function createCheckoutOrderAction(
           torobClid: torobAttribution?.clickId ?? null,
           total,
           fullName: input.fullName,
-          email: input.email,
+          email: input.email ?? (buyer?.email && !isPlaceholderAccountEmail(buyer.email) ? buyer.email : ""),
           phone: normalizedPhone,
           address1: input.address1,
           address2: input.address2,
@@ -400,7 +542,7 @@ export async function createCheckoutOrderAction(
           postalCode,
           country: "IR",
           paymentMethod: "ONLINE",
-          paymentGateway: "ZARINPAL",
+          paymentGateway: input.paymentGateway,
           shippingMethod: freshOption.serviceCode === "PICKUP" ? "PICKUP" : null,
           shippingCost,
           checkoutIdempotencyKey: input.checkoutIdempotencyKey,
@@ -428,7 +570,7 @@ export async function createCheckoutOrderAction(
           notes: input.notes,
           items: {
             createMany: {
-              data: pricedItems.map((item) => ({ productId: item.productId, quantity: item.quantity, price: item.unitPrice })),
+              data: pricedItems.map((item) => ({ productId: item.productId, quantity: item.quantity, price: input.paymentGateway === "TOROBPAY" ? item.torobPayUnitPrice : item.unitPrice })),
             },
           },
         },
@@ -522,6 +664,7 @@ export async function retryOrderPaymentAction(formData: FormData): Promise<void>
       phone: true,
       status: true,
       paymentMethod: true,
+      paymentGateway: true,
       shippingQuoteOptionId: true,
       provinceCode: true,
       cityCode: true,

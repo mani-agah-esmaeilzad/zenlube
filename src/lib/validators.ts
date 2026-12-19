@@ -267,7 +267,8 @@ export const registerUserSchema = z.object({
 
 export const checkoutOrderSchema = z.object({
   fullName: z.string().trim().min(3, "نام را به‌درستی وارد کنید."),
-  email: z.string().email("ایمیل معتبر نیست."),
+  // Optional so guests can pay with just name, mobile and address.
+  email: z.preprocess(emptyToUndefined, z.string().trim().email("ایمیل معتبر نیست.").optional()),
   phone: phoneSchema,
   address1: z.string().trim().min(5, "آدرس باید حداقل ۵ کاراکتر باشد."),
   address2: optionalString,
@@ -282,6 +283,7 @@ export const checkoutOrderSchema = z.object({
     z.enum([MANUAL_MAHEX_SHIPPING_OPTION_ID, MANUAL_PICKUP_SHIPPING_OPTION_ID]),
   ], { message: "روش ارسال معتبر نیست." }),
   checkoutIdempotencyKey: z.string().uuid("شناسه ثبت سفارش معتبر نیست."),
+  paymentGateway: z.enum(["ZARINPAL", "TOROBPAY"]).default("ZARINPAL"),
   couponCode: z.preprocess(emptyToUndefined, z.string().trim().max(32, "کد تخفیف معتبر نیست.").optional()),
   notes: optionalString,
   saveAddress: z.preprocess(

@@ -7,7 +7,6 @@ import { useFormStatus } from "react-dom";
 import { createCheckoutOrderAction, type CheckoutState } from "@/actions/orders";
 import { LocationSelectors } from "@/components/shipping/location-selectors";
 import {
-  MANUAL_FREE_SHIPPING_THRESHOLD_RIALS,
   MANUAL_MAHEX_SHIPPING_OPTION_ID,
   MANUAL_PICKUP_SHIPPING_OPTION_ID,
 } from "@/lib/shipping/manual-options";
@@ -16,7 +15,7 @@ import { formatPrice } from "@/lib/utils";
 
 const initialState: CheckoutState = { success: false };
 
-type CheckoutItem = { id: string; name: string; quantity: number; price: number };
+type CheckoutItem = { id: string; name: string; quantity: number; price: number; torobPrice: number };
 type CheckoutDefaults = {
   fullName?: string | null;
   email?: string | null;
@@ -70,6 +69,7 @@ type CheckoutFormProps = {
   checkoutIdempotencyKey: string;
   shippingMode: ShippingRolloutMode;
   shippingFulfillmentMode: "manual" | "amadast";
+  torobPayEnabled: boolean;
 };
 
 function normalizedDigitCount(value: string) {
@@ -77,7 +77,6 @@ function normalizedDigitCount(value: string) {
 }
 
 function buildManualShippingQuote(subtotalRials: number): ShippingQuote {
-  const isFree = subtotalRials >= MANUAL_FREE_SHIPPING_THRESHOLD_RIALS;
   return {
     quoteId: "manual-display-only",
     mode: "legacy",
@@ -91,13 +90,11 @@ function buildManualShippingQuote(subtotalRials: number): ShippingQuote {
         carrierCode: "MANUAL",
         carrierLabel: "ماهکس",
         serviceCode: "MAHEX_COD",
-        serviceLabel: isFree ? "ماهکس — ارسال رایگان" : "ماهکس — پرداخت در محل (پس‌کرایه)",
+        serviceLabel: "ماهکس — پرداخت در محل (پس‌کرایه)",
         customerPriceRials: 0,
         currency: "IRR",
-        isFree,
-        estimatedDeliveryLabel: isFree
-          ? "با ماهکس ۱ روزه می‌رسد؛ ارسال این سفارش رایگان است."
-          : "با ماهکس ۱ روزه می‌رسد؛ هزینه ارسال هنگام تحویل دریافت می‌شود.",
+        isFree: false,
+        estimatedDeliveryLabel: "با ماهکس ۱ روزه می‌رسد؛ هزینه ارسال هنگام تحویل دریافت می‌شود.",
       },
       {
         id: MANUAL_PICKUP_SHIPPING_OPTION_ID,
@@ -114,7 +111,7 @@ function buildManualShippingQuote(subtotalRials: number): ShippingQuote {
   };
 }
 
-export function CheckoutForm({ items, defaults, addresses, checkoutIdempotencyKey, shippingMode, shippingFulfillmentMode }: CheckoutFormProps) {
+export function CheckoutForm({ items, defaults, addresses, checkoutIdempotencyKey, shippingMode, shippingFulfillmentMode, torobPayEnabled }: CheckoutFormProps) {
   const [state, formAction] = useActionState(createCheckoutOrderAction, initialState);
   const [selectedAddressId, setSelectedAddressId] = useState<string>(addresses.find((address) => address.isDefault)?.id ?? "");
   const [formValues, setFormValues] = useState({
@@ -134,13 +131,16 @@ export function CheckoutForm({ items, defaults, addresses, checkoutIdempotencyKe
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
   const [quoteExpired, setQuoteExpired] = useState(false);
+  const [paymentGateway, setPaymentGateway] = useState<"ZARINPAL" | "TOROBPAY">("ZARINPAL");
   const requestSequence = useRef(0);
 
   const subtotal = useMemo(() => items.reduce((total, item) => total + item.price * item.quantity, 0), [items]);
+  const torobSubtotal = useMemo(() => items.reduce((total, item) => total + item.torobPrice * item.quantity, 0), [items]);
   const selectedOption = quote?.options.find((option) => option.id === selectedOptionId) ?? null;
   const shippingCost = selectedOption?.customerPriceRials ?? 0;
   const discount = quote?.discountRials ?? 0;
-  const total = Math.max(0, subtotal - discount + shippingCost);
+  const selectedSubtotal = paymentGateway === "TOROBPAY" ? torobSubtotal : subtotal;
+  const total = Math.max(0, selectedSubtotal - discount + shippingCost);
   const destinationReady = Boolean(
     formValues.provinceCode
       && formValues.cityCode
@@ -263,6 +263,7 @@ export function CheckoutForm({ items, defaults, addresses, checkoutIdempotencyKe
     <form action={formAction} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <input type="hidden" name="shippingOptionId" value={selectedOptionId} />
       <input type="hidden" name="checkoutIdempotencyKey" value={checkoutIdempotencyKey} />
+      <input type="hidden" name="paymentGateway" value={paymentGateway} />
       <div>
         <Stepper />
 
@@ -270,7 +271,7 @@ export function CheckoutForm({ items, defaults, addresses, checkoutIdempotencyKe
           <SectionTitle title="اطلاعات تماس" subtitle="این شماره فقط برای هماهنگی تحویل سفارش استفاده می‌شود." />
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <Field autoComplete="name" label="نام و نام خانوادگی" name="fullName" value={formValues.fullName} onChange={(value) => handleFieldChange("fullName", value)} errors={state.errors?.fullName} required />
-            <Field autoComplete="email" label="ایمیل" name="email" type="email" value={formValues.email} onChange={(value) => handleFieldChange("email", value)} errors={state.errors?.email} required />
+            <Field autoComplete="email" label="ایمیل (اختیاری)" name="email" type="email" value={formValues.email} onChange={(value) => handleFieldChange("email", value)} errors={state.errors?.email} />
             <Field autoComplete="tel" inputMode="tel" label="شماره موبایل تحویل‌گیرنده" name="phone" type="tel" value={formValues.phone} onChange={(value) => handleFieldChange("phone", value)} errors={state.errors?.phone} required />
           </div>
         </section>
@@ -348,6 +349,22 @@ export function CheckoutForm({ items, defaults, addresses, checkoutIdempotencyKe
 
           <label className="mt-5 block text-xs font-bold text-text">کد تخفیف<input autoComplete="off" name="couponCode" value={formValues.couponCode} onChange={(event) => handleFieldChange("couponCode", event.target.value)} className="input-zen mt-2" placeholder="مثلاً OILBAR10" /></label>
           <label className="mt-5 block text-xs font-bold text-text">توضیحات سفارش<textarea name="notes" rows={3} defaultValue="" className="input-zen mt-2 resize-none" /></label>
+
+          <section className="mt-6 border-t border-border pt-5" aria-label="روش پرداخت">
+            <SectionTitle title="روش پرداخت" subtitle="پرداخت نقدی با زرین‌پال یا خرید اعتباری با ترب‌پی." />
+            <div className="mt-4 divide-y divide-border border-y border-border">
+              <label className={`flex min-h-14 cursor-pointer items-start gap-3 border-r-2 px-3 py-4 text-xs transition ${paymentGateway === "ZARINPAL" ? "border-primary-accent-strong bg-surface-tint" : "border-transparent bg-white hover:bg-surface-secondary"}`}>
+                <input type="radio" name="payment-choice" value="ZARINPAL" checked={paymentGateway === "ZARINPAL"} onChange={() => setPaymentGateway("ZARINPAL")} className="mt-1 size-4 shrink-0 accent-[#F59E0B]" />
+                <span className="min-w-0 flex-1"><span className="block font-black text-text-strong">پرداخت نقدی با زرین‌پال</span><span className="mt-1 block text-text-muted">قیمت نقدی کالا با تخفیف محاسبه‌شده</span></span>
+              </label>
+              {torobPayEnabled ? (
+                <label className={`flex min-h-14 cursor-pointer items-start gap-3 border-r-2 px-3 py-4 text-xs transition ${paymentGateway === "TOROBPAY" ? "border-primary-accent-strong bg-surface-tint" : "border-transparent bg-white hover:bg-surface-secondary"}`}>
+                  <input type="radio" name="payment-choice" value="TOROBPAY" checked={paymentGateway === "TOROBPAY"} onChange={() => setPaymentGateway("TOROBPAY")} className="mt-1 size-4 shrink-0 accent-[#F59E0B]" />
+                  <span className="min-w-0 flex-1"><span className="block font-black text-text-strong">پرداخت اعتباری با ترب‌پی</span><span className="mt-1 block text-text-muted">پرداخت اقساطی؛ مبلغ لیست ترب‌پی در درگاه نمایش داده می‌شود</span></span>
+                </label>
+              ) : null}
+            </div>
+          </section>
         </section>
       </div>
 
@@ -355,8 +372,8 @@ export function CheckoutForm({ items, defaults, addresses, checkoutIdempotencyKe
         <section className="border-t border-border pt-5 text-sm lg:sticky lg:top-28 lg:border-t-0 lg:border-r lg:px-5 lg:py-0">
           <h2 className="text-lg font-extrabold text-text-strong">خلاصه سفارش</h2>
           <div className="mt-4 space-y-3">
-            {items.map((item) => <div key={item.id} className="flex items-start justify-between gap-3 text-xs text-text-muted"><span className="line-clamp-2 min-w-0">{item.name}<span className="mr-1 text-text-soft">×{item.quantity.toLocaleString("fa-IR")}</span></span><span className="shrink-0 font-bold text-[#374151]">{formatPrice(item.price * item.quantity)}</span></div>)}
-            <SummaryRow label="جمع کالاها" value={formatPrice(subtotal)} />
+            {items.map((item) => <div key={item.id} className="flex items-start justify-between gap-3 text-xs text-text-muted"><span className="line-clamp-2 min-w-0">{item.name}<span className="mr-1 text-text-soft">×{item.quantity.toLocaleString("fa-IR")}</span></span><span className="shrink-0 font-bold text-[#374151]">{formatPrice((paymentGateway === "TOROBPAY" ? item.torobPrice : item.price) * item.quantity)}</span></div>)}
+            <SummaryRow label="جمع کالاها" value={formatPrice(selectedSubtotal)} />
             {discount > 0 ? <SummaryRow label="تخفیف" value={`− ${formatPrice(discount)}`} /> : null}
             <SummaryRow label="هزینه ارسال" value={selectedOption ? (selectedOption.serviceCode === "PICKUP" ? "بدون هزینه حمل" : selectedOption.isFree ? "رایگان" : selectedOption.serviceCode === "MAHEX_COD" ? "پس‌کرایه" : formatPrice(shippingCost)) : "پس از انتخاب روش"} />
             {selectedOption?.estimatedDeliveryLabel ? <SummaryRow label="تحویل تقریبی" value={selectedOption.estimatedDeliveryLabel} /> : null}
@@ -364,7 +381,7 @@ export function CheckoutForm({ items, defaults, addresses, checkoutIdempotencyKe
           </div>
           {!state.success && state.message && <p className="mt-4 border-r-2 border-red-400 px-3 py-2 text-xs leading-6 text-[#DC2626]">{state.message}</p>}
           {state.success && state.message && <p className="mt-4 border-r-2 border-blue-400 px-3 py-2 text-xs leading-6 text-blue-700">{state.message}</p>}
-          <SubmitButton disabled={paymentDisabled} />
+          <SubmitButton disabled={paymentDisabled} paymentGateway={paymentGateway} />
           {paymentDisabled ? <p className="mt-2 text-[11px] leading-5 text-text-muted">برای پرداخت، آدرس را کامل و یک روش ارسال معتبر انتخاب کنید.</p> : null}
           <p className="mt-3 text-xs leading-6 text-text-muted">{shippingMode === "dynamic" ? "مبلغ نهایی و نرخ واقعی ارسال پیش از اتصال به درگاه دوباره در سرور بررسی می‌شود." : "مبلغ کالاها در زرین‌پال پرداخت می‌شود؛ هزینه حمل ماهکس هنگام تحویل به‌صورت پس‌کرایه دریافت خواهد شد."}</p>
         </section>
@@ -390,9 +407,9 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   return <div className="flex justify-between gap-4 border-t border-[rgba(245,158,11,0.12)] pt-3 text-text-muted"><span>{label}</span><span className="text-left">{value}</span></div>;
 }
 
-function SubmitButton({ disabled }: { disabled: boolean }) {
+function SubmitButton({ disabled, paymentGateway }: { disabled: boolean; paymentGateway: "ZARINPAL" | "TOROBPAY" }) {
   const { pending } = useFormStatus();
-  return <button type="submit" className="btn-primary mt-5 !min-h-11 w-full" disabled={pending || disabled}>{pending ? "در حال انتقال به درگاه پرداخت..." : "ادامه و پرداخت آنلاین"}</button>;
+  return <button type="submit" className="btn-primary mt-5 !min-h-11 w-full" disabled={pending || disabled}>{pending ? "در حال انتقال به درگاه پرداخت..." : paymentGateway === "TOROBPAY" ? "ادامه با ترب‌پی" : "ادامه و پرداخت آنلاین"}</button>;
 }
 
 type CheckoutFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & { label: string; name: string; value?: string; onChange?: (value: string) => void; errors?: string[] };

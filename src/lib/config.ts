@@ -26,6 +26,14 @@ export const config = {
   PAYMENT_API_BASE_URL: process.env.PAYMENT_API_BASE_URL ?? process.env.NEXT_PUBLIC_PAYMENT_API_BASE_URL,
   PAYMENT_SERVICE_SECRET: process.env.PAYMENT_SERVICE_SECRET,
 
+  TOROBPAY_ENABLED: parseBoolean(process.env.TOROBPAY_ENABLED, false),
+  TOROBPAY_BASE_URL: process.env.TOROBPAY_BASE_URL ?? "https://cpg.torobpay.com",
+  TOROBPAY_CLIENT_ID: process.env.TOROBPAY_CLIENT_ID,
+  TOROBPAY_CLIENT_SECRET: process.env.TOROBPAY_CLIENT_SECRET,
+  TOROBPAY_USERNAME: process.env.TOROBPAY_USERNAME,
+  TOROBPAY_PASSWORD: process.env.TOROBPAY_PASSWORD,
+  TOROBPAY_CALLBACK_URL: process.env.TOROBPAY_CALLBACK_URL,
+
   SHIPPING_PROVIDER: (process.env.SHIPPING_PROVIDER as "amadast" | "mock" | "disabled" | undefined) ?? "disabled",
   SHIPPING_FULFILLMENT_MODE: (process.env.SHIPPING_FULFILLMENT_MODE as "manual" | "amadast" | undefined) ?? "manual",
   AMADAST_API_BASE_URL: process.env.AMADAST_API_BASE_URL ?? "https://shop-integration.amadast.com",

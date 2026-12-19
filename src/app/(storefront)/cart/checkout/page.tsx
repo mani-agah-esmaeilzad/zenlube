@@ -6,7 +6,8 @@ import { CartActivityTracker } from "@/components/cart/cart-activity-tracker";
 import { StorefrontPageIntro } from "@/components/ui/storefront-page-intro";
 import { config } from "@/lib/config";
 import prisma from "@/lib/prisma";
-import { resolveProductPricing } from "@/lib/pricing";
+import { getCashPriceBreakdown } from "@/lib/pricing";
+import { isTorobPayConfigured } from "@/lib/payments/torobpay";
 import { getShippingRolloutState } from "@/lib/shipping/rollout";
 import { formatPrice } from "@/lib/utils";
 import { getAppSession } from "@/lib/session";
@@ -18,7 +19,7 @@ export default async function CheckoutPage() {
   const user = (session as { user?: { id?: string; email?: string | null; name?: string | null; phone?: string | null } } | null)?.user;
 
   if (!user?.id) {
-    redirect("/sign-in?callbackUrl=/cart/checkout");
+    redirect("/cart");
   }
 
   const [cart, defaultAddress, addresses, shippingRollout] = await Promise.all([
@@ -57,12 +58,16 @@ export default async function CheckoutPage() {
     postalCode: defaultAddress?.postalCode ?? "",
   };
 
-  const items = cart.items.map((item) => ({
-    id: item.id,
-    name: item.product.name,
-    quantity: item.quantity,
-    price: resolveProductPricing(item.product).effectivePrice,
-  }));
+  const items = cart.items.map((item) => {
+    const pricing = getCashPriceBreakdown(item.product);
+    return {
+      id: item.id,
+      name: item.product.name,
+      quantity: item.quantity,
+      price: pricing.cashPrice,
+      torobPrice: pricing.cashListPrice,
+    };
+  });
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
@@ -83,6 +88,7 @@ export default async function CheckoutPage() {
         checkoutIdempotencyKey={randomUUID()}
         shippingMode={shippingRollout.mode}
         shippingFulfillmentMode={config.SHIPPING_FULFILLMENT_MODE}
+        torobPayEnabled={isTorobPayConfigured()}
         addresses={addresses.map((address) => ({
           id: address.id,
           label: address.label,

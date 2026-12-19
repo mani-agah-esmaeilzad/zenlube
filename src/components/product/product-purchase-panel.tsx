@@ -44,7 +44,7 @@ export function ProductPurchasePanel({
   const listPriceText = useMemo(() => formatProductCardPrice(Number(price)), [price]);
   const cashPriceText = useMemo(() => (cashPrice != null ? formatProductCardPrice(Number(cashPrice)) : null), [cashPrice]);
   const discountText = cashDiscountAmount && cashDiscountAmount > 0
-    ? `${formatProductCardPrice(cashDiscountAmount)} ${promotionLabel ?? "تخفیف خرید نقدی"}`
+    ? `${formatProductCardPrice(cashDiscountAmount)} ریال ${promotionLabel ?? "تخفیف خرید نقدی"}`
     : promotionLabel;
 
   return (

@@ -88,7 +88,7 @@ export function getCashPriceBreakdown(product: ProductPricingInput, now = new Da
     cashListPrice: manualPromotionActive ? pricing.basePrice : cashPrice + cashDiscountAmount,
     cashDiscountAmount,
     displayDiscountAmount,
-    displayDiscountLabel: manualPromotionActive ? pricing.label : "تخفیف نقدی",
+    displayDiscountLabel: manualPromotionActive ? pricing.label : "تخفیف خرید نقدی",
   } as const;
 }
 

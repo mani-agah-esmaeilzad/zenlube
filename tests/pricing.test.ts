@@ -46,3 +46,15 @@ test("cash discount is derived from each product's current cash price", () => {
   assert.equal(onePointTwoMillion.cashListPrice, 1_560_000);
   assert.equal(onePointTwoMillion.cashDiscountAmount, 360_000);
 });
+
+test("an active promotion without a special price still uses the derived cash discount", () => {
+  const pricing = getCashPriceBreakdown({
+    price: 10_000_000,
+    promotion: { isActive: true, kind: "OCTANE", specialPrice: null },
+  });
+
+  assert.equal(pricing.promotionActive, false);
+  assert.equal(pricing.cashPrice, 10_000_000);
+  assert.equal(pricing.cashListPrice, 13_000_000);
+  assert.equal(pricing.displayDiscountAmount, 3_000_000);
+});

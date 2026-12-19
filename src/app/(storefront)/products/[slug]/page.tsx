@@ -259,8 +259,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
             <ProductPurchasePanel
               compareHref="/products/compare"
               isAvailable={isAvailable}
-              originalPrice={pricing.displayDiscountAmount > 0 ? pricing.cashListPrice : null}
-              price={pricing.cashPrice}
+              price={pricing.cashListPrice}
+              cashPrice={pricing.cashPrice}
+              cashDiscountAmount={pricing.displayDiscountAmount}
               productId={product.id}
               promotionLabel={pricing.displayDiscountAmount > 0 ? pricing.displayDiscountLabel : null}
               stock={product.stock}

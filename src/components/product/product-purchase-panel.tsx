@@ -12,8 +12,9 @@ type ProductPurchasePanelProps = {
   compareHref: string;
   estimatedDeliveryLabel?: string | null;
   isAvailable: boolean;
-  originalPrice?: number | null;
   price: number | string | { toString(): string };
+  cashPrice?: number | string | { toString(): string } | null;
+  cashDiscountAmount?: number | null;
   promotionLabel?: string | null;
   productId: string;
   stock: number;
@@ -31,15 +32,20 @@ export function ProductPurchasePanel({
   compareHref,
   estimatedDeliveryLabel,
   isAvailable,
-  originalPrice,
   price,
+  cashPrice,
+  cashDiscountAmount,
   promotionLabel,
   productId,
   stock,
   wishlistActive = false,
 }: ProductPurchasePanelProps) {
   const [quantity, setQuantity] = useState(1);
-  const finalPrice = useMemo(() => formatProductCardPrice(Number(price)), [price]);
+  const listPriceText = useMemo(() => formatProductCardPrice(Number(price)), [price]);
+  const cashPriceText = useMemo(() => (cashPrice != null ? formatProductCardPrice(Number(cashPrice)) : null), [cashPrice]);
+  const discountText = cashDiscountAmount && cashDiscountAmount > 0
+    ? `${formatProductCardPrice(cashDiscountAmount)} ${promotionLabel ?? "تخفیف خرید نقدی"}`
+    : promotionLabel;
 
   return (
     <>
@@ -48,21 +54,17 @@ export function ProductPurchasePanel({
           {isAvailable ? (
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-xs font-bold text-text-muted">قیمت نهایی</p>
-                {promotionLabel ? (
+                <p className="text-xs font-bold text-text-muted">قیمت کالا</p>
+                {discountText ? (
                   <span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800">
-                    {promotionLabel}
+                    {discountText}
                   </span>
                 ) : null}
               </div>
-              {originalPrice && originalPrice > Number(price) ? (
-                <del className="mt-2 block text-xs font-bold text-text-soft">
-                  {formatProductCardPrice(Number(originalPrice))} <span className="mr-1 text-[10px]">ریال</span>
-                </del>
-              ) : null}
               <p className="mt-2 text-2xl font-black text-text-strong sm:text-[2rem]">
-                {finalPrice} <span className="mr-1 text-sm font-bold text-text-muted">ریال</span>
+                {listPriceText} <span className="mr-1 text-sm font-bold text-text-muted">ریال</span>
               </p>
+              {cashPriceText && Number(cashPrice) < Number(price) ? <p className="mt-1 text-[11px] font-bold text-success">قیمت نقدی: {cashPriceText} ریال</p> : null}
               {estimatedDeliveryLabel ? (
                 <p className="mt-2 text-xs font-bold text-success">{estimatedDeliveryLabel}</p>
               ) : null}
@@ -129,14 +131,10 @@ export function ProductPurchasePanel({
           {isAvailable ? (
             <div className="min-w-0 shrink-0">
               <p className="text-[11px] font-bold text-text-muted">قیمت</p>
-              {originalPrice && originalPrice > Number(price) ? (
-                <del className="block text-[10px] font-bold text-text-soft">
-                  {formatProductCardPrice(Number(originalPrice))} <span className="mr-1">ریال</span>
-                </del>
-              ) : null}
               <p className="mt-1 text-sm font-black text-text-strong">
-                {finalPrice} <span className="mr-1 text-[10px] font-bold text-text-muted">ریال</span>
+                {listPriceText} <span className="mr-1 text-[10px] font-bold text-text-muted">ریال</span>
               </p>
+              {discountText ? <p className="mt-1 text-[10px] font-bold text-success">{discountText}</p> : null}
             </div>
           ) : null}
           <AddToCartButton className="w-full" disabled={!isAvailable} productId={productId} quantity={quantity} size="md" />

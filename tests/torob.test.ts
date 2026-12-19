@@ -6,7 +6,7 @@ import {
   buildTorobProduct,
   buildTorobResponse,
   parseTorobProductRequest,
-  rialToTorobToman,
+  toTorobRials,
   verifyTorobJwt,
 } from "@/lib/torob";
 
@@ -42,7 +42,11 @@ test("Torob JWT verification validates Ed25519 signature, time, and exact audien
   assert.equal(verifyTorobJwt(token, "www.oilbar.ir", { now, publicKey }).aud, "www.oilbar.ir");
   const stringVersionToken = createToken(privateKey, { aud: "www.oilbar.ir", nbf: nowSeconds - 5, exp: nowSeconds + 60 }, "1");
   assert.equal(verifyTorobJwt(stringVersionToken, "www.oilbar.ir", { now, publicKey }).aud, "www.oilbar.ir");
-  assert.throws(() => verifyTorobJwt(token, "oilbar.ir", { now, publicKey }), /دامنه/);
+  // The shop answers on both hosts, so the www prefix and port must not matter.
+  assert.equal(verifyTorobJwt(token, "oilbar.ir", { now, publicKey }).aud, "www.oilbar.ir");
+  assert.equal(verifyTorobJwt(token, "WWW.oilbar.ir:443", { now, publicKey }).aud, "www.oilbar.ir");
+  assert.throws(() => verifyTorobJwt(token, "metaaxi.ir", { now, publicKey }), /دامنه/);
+  assert.throws(() => verifyTorobJwt(token, "oilbar.ir.evil.com", { now, publicKey }), /دامنه/);
   assert.throws(() => verifyTorobJwt(token, "www.oilbar.ir", { now: new Date(now.getTime() + 120_000), publicKey }), /منقضی/);
 });
 
@@ -68,13 +72,15 @@ test("Torob products use absolute URLs, integer Toman prices, discount, and requ
 
   assert.equal(product.page_url, "https://www.oilbar.ir/products/test-oil");
   assert.deepEqual(product.image_links, ["https://www.oilbar.ir/products/test.png"]);
-  assert.equal(product.current_price, 175_000);
-  assert.equal(product.old_price, 200_000);
+  // Product prices are sent in rial, unchanged from the store.
+  assert.equal(product.current_price, 1_750_000);
+  assert.equal(product.old_price, 2_000_000);
   assert.equal(product.availability, true);
   assert.equal(product.category_name, "روغن موتور خودرو");
   assert.equal(product.spec["گرانروی"], "5W-30");
   assert.match(product.date_added, /\+03:30$/);
-  assert.equal(rialToTorobToman(1_234_567), 123_457);
+  assert.equal(toTorobRials(1_234_567.4), 1_234_567);
+  assert.equal(toTorobRials(-5), 0);
   assert.equal(buildTorobResponse([product], 1, 1).api_version, "torob_api_v3");
   assert.deepEqual(buildTorobResponse([product], null, 2, null), {
     api_version: "torob_api_v3",
@@ -84,6 +90,24 @@ test("Torob products use absolute URLs, integer Toman prices, discount, and requ
     next_cursor: null,
     products: [product],
   });
+});
+
+test("Torob title explains the derived cash discount without changing the product page title", () => {
+  const product = buildTorobProduct({
+    id: "prod_cash_discount",
+    name: "اکتان تست",
+    slug: "test-octane",
+    price: 10_000_000,
+    stock: 5,
+    imageUrl: "/products/test.png",
+    createdAt: new Date("2026-08-01T00:00:00Z"),
+    updatedAt: new Date("2026-09-01T00:00:00Z"),
+    brand: { name: "Oilbar" },
+    category: { name: "مکمل سوخت" },
+  }, "https://www.oilbar.ir", new Date("2026-09-01T12:00:00Z"));
+
+  assert.equal(product.title, "اکتان تست — ۳۰ درصد تخفیف در خرید نقدی");
+  assert.equal(product.current_price, 13_000_000);
 });
 
 test("each Torob product exports only its own primary image", () => {
@@ -138,7 +162,7 @@ test("Torob unavailable and unpriced products never expose a sale price or a fre
     promotion: { isActive: true, specialPrice: 9_000_000 },
   };
 
-  for (const values of [{ stock: 0 }, { stock: 1, price: 0 }, { stock: 1, price: 1 }]) {
+  for (const values of [{ stock: 0 }, { stock: 1, price: 0 }]) {
     const result = buildTorobProduct({ ...product, ...values }, "https://www.oilbar.ir");
     assert.equal(result.availability, false);
     assert.equal(result.current_price, 0);
@@ -149,5 +173,31 @@ test("Torob unavailable and unpriced products never expose a sale price or a fre
     assert.equal(result.spec.weight, "0.5");
     assert.equal(result.spec.count, 1);
     assert.equal("invalid" in result.spec, false);
+  }
+});
+
+test("Torob spec leaves out internal research sources and links", () => {
+  const result = buildTorobProduct({
+    id: "spec-product",
+    name: "روغن تست",
+    slug: "spec-oil",
+    price: 1_000_000,
+    stock: 1,
+    technicalSpecs: {
+      "درجه گرانروی": "5W-30",
+      "منبع مشخصات": "https://example.com/datasheet",
+      "منبع تصویر": "https://example.com/image",
+      "تاریخ بازبینی منبع": "۲۰ آبان ۱۴۰۵",
+      "لینک": "https://example.com/other",
+    },
+    brand: { name: "تست" },
+    category: { name: "روغن موتور" },
+    createdAt: new Date("2026-09-01T00:00:00Z"),
+    updatedAt: new Date("2026-09-01T00:00:00Z"),
+  }, "https://www.oilbar.ir");
+
+  assert.equal(result.spec["درجه گرانروی"], "5W-30");
+  for (const key of ["منبع مشخصات", "منبع تصویر", "تاریخ بازبینی منبع", "لینک"]) {
+    assert.equal(key in result.spec, false, key);
   }
 });

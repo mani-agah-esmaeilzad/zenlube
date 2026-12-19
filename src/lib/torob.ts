@@ -1,7 +1,7 @@
 import { createPublicKey, verify as verifySignature, type KeyObject } from "node:crypto";
 
 import { safeImageSrc } from "@/lib/local-assets";
-import { resolveProductPricing, type ProductPromotionLike } from "@/lib/pricing";
+import { getCashPriceBreakdown, type ProductPromotionLike } from "@/lib/pricing";
 
 export const TOROB_API_VERSION = "torob_api_v3";
 export const TOROB_PAGE_SIZE = 100;
@@ -74,6 +74,11 @@ function decodeJsonPart(part: string) {
   }
 }
 
+/** The shop is served on both oilbar.ir and www.oilbar.ir; either may be registered in Torob. */
+function normalizeTorobHost(value: string) {
+  return value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/:\d+$/, "").replace(/^www\./, "");
+}
+
 export function verifyTorobJwt(
   token: string,
   audience: string,
@@ -99,7 +104,9 @@ export function verifyTorobJwt(
     throw new Error("امضای توکن ترب معتبر نیست.");
   }
 
-  if (payload.aud !== audience) throw new Error("دامنه توکن ترب با دامنه درخواست مطابقت ندارد.");
+  if (typeof payload.aud !== "string" || normalizeTorobHost(payload.aud) !== normalizeTorobHost(audience)) {
+    throw new Error("دامنه توکن ترب با دامنه درخواست مطابقت ندارد.");
+  }
   if (typeof payload.exp !== "number" || typeof payload.nbf !== "number") {
     throw new Error("زمان اعتبار توکن ترب ناقص است.");
   }
@@ -109,6 +116,11 @@ export function verifyTorobJwt(
   if (nowSeconds < payload.nbf) throw new Error("توکن ترب هنوز معتبر نشده است.");
 
   return payload;
+}
+
+/** Every amount sent to Torob (product prices and order reports) is in rial, the store's own unit, as a whole number. */
+export function toTorobRials(rials: number) {
+  return Math.max(0, Math.round(rials));
 }
 
 export function rialToTorobToman(value: number) {
@@ -150,6 +162,8 @@ type TorobSourceProduct = {
   promotion?: ProductPromotionLike;
 };
 
+const INTERNAL_SPEC_KEY = /^(منبع|تاریخ بازبینی)/;
+
 function buildSpecification(product: TorobSourceProduct) {
   const spec: Record<string, string | number> = {
     برند: product.brand.name,
@@ -166,7 +180,9 @@ function buildSpecification(product: TorobSourceProduct) {
 
   if (product.technicalSpecs && typeof product.technicalSpecs === "object" && !Array.isArray(product.technicalSpecs)) {
     for (const [key, value] of Object.entries(product.technicalSpecs as Record<string, unknown>)) {
-      if (key.length > 100) continue;
+      // Research provenance (source links, review dates) is internal, not a product spec.
+      if (key.length > 100 || INTERNAL_SPEC_KEY.test(key)) continue;
+      if (typeof value === "string" && /^https?:\/\//i.test(value.trim())) continue;
       if (typeof value === "string") spec[key] = value;
       else if (typeof value === "number" && Number.isFinite(value)) spec[key] = Number.isInteger(value) ? value : String(value);
     }
@@ -188,22 +204,27 @@ function torobCategoryName(product: TorobSourceProduct) {
 }
 
 export function buildTorobProduct(product: TorobSourceProduct, baseUrl: string, now = new Date()) {
-  const pricing = resolveProductPricing(product, now);
-  const currentPrice = rialToTorobToman(pricing.effectivePrice);
-  const availability = product.stock > 0 && currentPrice > 0;
+  const pricing = getCashPriceBreakdown(product, now);
+  // Torob/Torob Pay receives the list price. Direct Zarinpal checkout keeps
+  // the lower cash price and applies the derived difference.
+  const currentPrice = toTorobRials(pricing.promotionActive ? pricing.cashPrice : pricing.cashListPrice);
+  const availability = product.stock > 0 && pricing.cashPrice > 0 && currentPrice > 0;
   const pageUrl = absoluteStorefrontUrl(`/products/${encodeURIComponent(product.slug)}`, baseUrl);
   const productImage = safeImageSrc(product.imageUrl, null);
   const imageLinks = productImage ? [absoluteStorefrontUrl(productImage, baseUrl)] : [];
+  const title = !pricing.promotionActive && pricing.displayDiscountAmount > 0
+    ? `${product.name} — ۳۰ درصد تخفیف در خرید نقدی`
+    : product.name;
 
   return {
     page_unique: product.id,
     page_url: pageUrl,
-    title: product.name.slice(0, 500),
+    title: title.slice(0, 500),
     subtitle: [product.brand.name, product.viscosity, product.oilType].filter(Boolean).join("، ").slice(0, 500) || undefined,
     // Torob requires zero for unavailable items; a zero-priced available item
     // would be advertised as free. Keep unavailable products in the catalog.
     current_price: availability ? currentPrice : 0,
-    ...(availability && pricing.hasDiscount ? { old_price: rialToTorobToman(pricing.basePrice) } : {}),
+    ...(availability && pricing.promotionActive && pricing.hasDiscount ? { old_price: toTorobRials(pricing.basePrice) } : {}),
     availability,
     category_name: torobCategoryName(product).slice(0, 200),
     image_links: imageLinks,

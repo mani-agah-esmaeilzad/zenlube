@@ -283,7 +283,6 @@ export const checkoutOrderSchema = z.object({
     z.enum([MANUAL_MAHEX_SHIPPING_OPTION_ID, MANUAL_PICKUP_SHIPPING_OPTION_ID]),
   ], { message: "روش ارسال معتبر نیست." }),
   checkoutIdempotencyKey: z.string().uuid("شناسه ثبت سفارش معتبر نیست."),
-  paymentGateway: z.enum(["ZARINPAL", "TOROBPAY"]).default("ZARINPAL"),
   couponCode: z.preprocess(emptyToUndefined, z.string().trim().max(32, "کد تخفیف معتبر نیست.").optional()),
   notes: optionalString,
   saveAddress: z.preprocess(

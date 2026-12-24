@@ -92,24 +92,6 @@ test("Torob products use absolute URLs, integer Toman prices, discount, and requ
   });
 });
 
-test("Torob title explains the derived cash discount without changing the product page title", () => {
-  const product = buildTorobProduct({
-    id: "prod_cash_discount",
-    name: "اکتان تست",
-    slug: "test-octane",
-    price: 10_000_000,
-    stock: 5,
-    imageUrl: "/products/test.png",
-    createdAt: new Date("2026-08-01T00:00:00Z"),
-    updatedAt: new Date("2026-09-01T00:00:00Z"),
-    brand: { name: "Oilbar" },
-    category: { name: "مکمل سوخت" },
-  }, "https://www.oilbar.ir", new Date("2026-09-01T12:00:00Z"));
-
-  assert.equal(product.title, "اکتان تست — ۳۰ درصد تخفیف در خرید نقدی");
-  assert.equal(product.current_price, 13_000_000);
-});
-
 test("each Torob product exports only its own primary image", () => {
   const sharedFields = {
     description: null,

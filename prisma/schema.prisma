@@ -39,7 +39,6 @@ enum PaymentMethod {
 
 enum PaymentGateway {
   ZARINPAL
-  TOROBPAY
 }
 
 enum ShippingMethod {

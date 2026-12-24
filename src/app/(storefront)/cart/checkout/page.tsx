@@ -6,8 +6,7 @@ import { CartActivityTracker } from "@/components/cart/cart-activity-tracker";
 import { StorefrontPageIntro } from "@/components/ui/storefront-page-intro";
 import { config } from "@/lib/config";
 import prisma from "@/lib/prisma";
-import { getCashPriceBreakdown } from "@/lib/pricing";
-import { getTorobPayEligibility, isTorobPayConfigured } from "@/lib/payments/torobpay";
+import { resolveProductPricing } from "@/lib/pricing";
 import { getShippingRolloutState } from "@/lib/shipping/rollout";
 import { formatPrice } from "@/lib/utils";
 import { getAppSession } from "@/lib/session";
@@ -58,27 +57,14 @@ export default async function CheckoutPage() {
     postalCode: defaultAddress?.postalCode ?? "",
   };
 
-  const items = cart.items.map((item) => {
-    const pricing = getCashPriceBreakdown(item.product);
-    return {
-      id: item.id,
-      name: item.product.name,
-      quantity: item.quantity,
-      price: pricing.cashPrice,
-      torobPrice: pricing.cashListPrice,
-    };
-  });
+  const items = cart.items.map((item) => ({
+    id: item.id,
+    name: item.product.name,
+    quantity: item.quantity,
+    price: resolveProductPricing(item.product).effectivePrice,
+  }));
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const torobPaySubtotal = items.reduce((sum, item) => sum + item.torobPrice * item.quantity, 0);
-  let torobPayEnabled = false;
-  if (isTorobPayConfigured()) {
-    try {
-      torobPayEnabled = (await getTorobPayEligibility(torobPaySubtotal)).eligible;
-    } catch {
-      torobPayEnabled = false;
-    }
-  }
 
   return (
     <div className="container-zen space-y-5 py-5 sm:space-y-6 sm:py-6 md:py-8">
@@ -97,7 +83,6 @@ export default async function CheckoutPage() {
         checkoutIdempotencyKey={randomUUID()}
         shippingMode={shippingRollout.mode}
         shippingFulfillmentMode={config.SHIPPING_FULFILLMENT_MODE}
-        torobPayEnabled={torobPayEnabled}
         addresses={addresses.map((address) => ({
           id: address.id,
           label: address.label,

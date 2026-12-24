@@ -1,7 +1,7 @@
 import { createPublicKey, verify as verifySignature, type KeyObject } from "node:crypto";
 
 import { safeImageSrc } from "@/lib/local-assets";
-import { getCashPriceBreakdown, type ProductPromotionLike } from "@/lib/pricing";
+import { resolveProductPricing, type ProductPromotionLike } from "@/lib/pricing";
 
 export const TOROB_API_VERSION = "torob_api_v3";
 export const TOROB_PAGE_SIZE = 100;
@@ -204,27 +204,21 @@ function torobCategoryName(product: TorobSourceProduct) {
 }
 
 export function buildTorobProduct(product: TorobSourceProduct, baseUrl: string, now = new Date()) {
-  const pricing = getCashPriceBreakdown(product, now);
-  // Torob/Torob Pay receives the list price. Direct Zarinpal checkout keeps
-  // the lower cash price and applies the derived difference.
-  const currentPrice = toTorobRials(pricing.promotionActive ? pricing.cashPrice : pricing.cashListPrice);
-  const availability = product.stock > 0 && pricing.cashPrice > 0 && currentPrice > 0;
+  const pricing = resolveProductPricing(product, now);
+  const currentPrice = toTorobRials(pricing.effectivePrice);
+  const availability = product.stock > 0 && pricing.effectivePrice > 0 && currentPrice > 0;
   const pageUrl = absoluteStorefrontUrl(`/products/${encodeURIComponent(product.slug)}`, baseUrl);
   const productImage = safeImageSrc(product.imageUrl, null);
   const imageLinks = productImage ? [absoluteStorefrontUrl(productImage, baseUrl)] : [];
-  const title = !pricing.promotionActive && pricing.displayDiscountAmount > 0
-    ? `${product.name} — ۳۰ درصد تخفیف در خرید نقدی`
-    : product.name;
-
   return {
     page_unique: product.id,
     page_url: pageUrl,
-    title: title.slice(0, 500),
+    title: product.name.slice(0, 500),
     subtitle: [product.brand.name, product.viscosity, product.oilType].filter(Boolean).join("، ").slice(0, 500) || undefined,
     // Torob requires zero for unavailable items; a zero-priced available item
     // would be advertised as free. Keep unavailable products in the catalog.
     current_price: availability ? currentPrice : 0,
-    ...(availability && pricing.promotionActive && pricing.hasDiscount ? { old_price: toTorobRials(pricing.basePrice) } : {}),
+    ...(availability && pricing.hasDiscount ? { old_price: toTorobRials(pricing.basePrice) } : {}),
     availability,
     category_name: torobCategoryName(product).slice(0, 200),
     image_links: imageLinks,

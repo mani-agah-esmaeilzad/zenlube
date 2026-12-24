@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getCashPriceBreakdown, isBuyableProduct, isPromotionActive, resolveProductPricing } from "@/lib/pricing";
+import { isBuyableProduct, isPromotionActive, resolveProductPricing } from "@/lib/pricing";
 
 const now = new Date("2026-09-01T12:00:00.000Z");
 
@@ -37,24 +37,3 @@ test("promotion boundaries are inclusive and buyability requires stock and price
   assert.equal(isBuyableProduct({ price: 0, stock: 10 }, now), false);
 });
 
-test("cash discount is derived from each product's current cash price", () => {
-  const oneMillion = getCashPriceBreakdown({ price: 1_000_000 });
-  const onePointTwoMillion = getCashPriceBreakdown({ price: 1_200_000 });
-
-  assert.equal(oneMillion.cashListPrice, 1_300_000);
-  assert.equal(oneMillion.cashDiscountAmount, 300_000);
-  assert.equal(onePointTwoMillion.cashListPrice, 1_560_000);
-  assert.equal(onePointTwoMillion.cashDiscountAmount, 360_000);
-});
-
-test("an active promotion without a special price still uses the derived cash discount", () => {
-  const pricing = getCashPriceBreakdown({
-    price: 10_000_000,
-    promotion: { isActive: true, kind: "OCTANE", specialPrice: null },
-  });
-
-  assert.equal(pricing.promotionActive, false);
-  assert.equal(pricing.cashPrice, 10_000_000);
-  assert.equal(pricing.cashListPrice, 13_000_000);
-  assert.equal(pricing.displayDiscountAmount, 3_000_000);
-});

@@ -39,6 +39,8 @@ enum PaymentMethod {
 
 enum PaymentGateway {
   ZARINPAL
+  // Historical value retained for existing orders; no Torob Pay checkout is exposed.
+  TOROBPAY
 }
 
 enum ShippingMethod {

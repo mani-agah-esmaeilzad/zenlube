@@ -16,16 +16,23 @@ async function walk(dir: string): Promise<string[]> {
   return files;
 }
 
-const files = await walk(root);
-let synced = 0;
-for (const file of files) {
-  const relative = `/${path.relative(root, file).split(path.sep).join("/")}`;
-  const stat = await fs.stat(file);
-  await prisma.mediaAsset.upsert({
-    where: { url: relative },
-    update: { fileName: path.basename(file), sizeBytes: stat.size, optimizationStatus: path.extname(file) === ".webp" ? "READY" : "PENDING" },
-    create: { url: relative, fileName: path.basename(file), mimeType: `image/${path.extname(file).slice(1)}`, sizeBytes: stat.size, optimizationStatus: path.extname(file) === ".webp" ? "READY" : "PENDING" },
-  });
-  synced += 1;
+async function main() {
+  const files = await walk(root);
+  let synced = 0;
+  for (const file of files) {
+    const relative = `/${path.relative(root, file).split(path.sep).join("/")}`;
+    const stat = await fs.stat(file);
+    await prisma.mediaAsset.upsert({
+      where: { url: relative },
+      update: { fileName: path.basename(file), sizeBytes: stat.size, optimizationStatus: path.extname(file) === ".webp" ? "READY" : "PENDING" },
+      create: { url: relative, fileName: path.basename(file), mimeType: `image/${path.extname(file).slice(1)}`, sizeBytes: stat.size, optimizationStatus: path.extname(file) === ".webp" ? "READY" : "PENDING" },
+    });
+    synced += 1;
+  }
+  console.log(`Synced ${synced} media assets`);
 }
-console.log(`Synced ${synced} media assets`);
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

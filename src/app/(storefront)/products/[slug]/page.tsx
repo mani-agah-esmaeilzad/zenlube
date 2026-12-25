@@ -311,6 +311,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
                 regularPrice: variant.regularPrice ? Number(variant.regularPrice) : null,
                 discountedPrice: variant.discountedPrice ? Number(variant.discountedPrice) : null,
                 isDefault: variant.isDefault,
+                sku: variant.sku,
+                barcode: variant.barcode,
+                gtin: variant.gtin,
+                mpn: variant.mpn,
               }))}
               wishlistActive={Boolean(wishlistItem)}
             />

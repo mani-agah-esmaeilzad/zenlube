@@ -25,6 +25,10 @@ type ProductPurchasePanelProps = {
     regularPrice: number | null;
     discountedPrice: number | null;
     isDefault: boolean;
+    barcode?: string | null;
+    gtin?: string | null;
+    mpn?: string | null;
+    sku?: string | null;
   }>;
 };
 
@@ -57,11 +61,17 @@ export function ProductPurchasePanel({
   const finalPrice = useMemo(() => formatProductCardPrice(Number(selectedPrice)), [selectedPrice]);
 
   useEffect(() => {
-    if (!selectedVariantId || typeof window === "undefined") return;
+    if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
+    const requestedVariant = url.searchParams.get("variant");
+    if (requestedVariant && variants.some((variant) => variant.id === requestedVariant) && requestedVariant !== selectedVariantId) {
+      setSelectedVariantId(requestedVariant);
+      return;
+    }
+    if (!selectedVariantId) return;
     url.searchParams.set("variant", selectedVariantId);
     window.history.replaceState({}, "", url);
-  }, [selectedVariantId]);
+  }, [selectedVariantId, variants]);
 
   return (
     <>
@@ -117,6 +127,15 @@ export function ProductPurchasePanel({
               ))}
             </div>
           </div>
+        ) : null}
+
+        {selectedVariant && (selectedVariant.sku || selectedVariant.barcode || selectedVariant.gtin || selectedVariant.mpn) ? (
+          <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-text-muted">
+            {selectedVariant.sku ? <div><dt className="inline font-bold">SKU: </dt><dd className="inline" dir="ltr">{selectedVariant.sku}</dd></div> : null}
+            {selectedVariant.barcode ? <div><dt className="inline font-bold">بارکد: </dt><dd className="inline" dir="ltr">{selectedVariant.barcode}</dd></div> : null}
+            {selectedVariant.gtin ? <div><dt className="inline font-bold">GTIN: </dt><dd className="inline" dir="ltr">{selectedVariant.gtin}</dd></div> : null}
+            {selectedVariant.mpn ? <div><dt className="inline font-bold">MPN: </dt><dd className="inline" dir="ltr">{selectedVariant.mpn}</dd></div> : null}
+          </dl>
         ) : null}
 
         <div className="mt-5 flex flex-col gap-3 min-[430px]:flex-row">

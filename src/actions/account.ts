@@ -327,32 +327,16 @@ export async function reorderOrderAction(formData: FormData): Promise<void> {
       }
 
       const quantity = Math.min(item.quantity, item.product.stock);
-      const existing = await tx.cartItem.findUnique({
-        where: {
-          cartId_productId: {
-            cartId: cart.id,
-            productId: item.productId,
-          },
-        },
+      const existing = await tx.cartItem.findFirst({
+        where: { cartId: cart.id, productId: item.productId, variantId: null },
         select: { quantity: true },
       });
 
       const nextQuantity = Math.min((existing?.quantity ?? 0) + quantity, item.product.stock);
 
-      await tx.cartItem.upsert({
-        where: {
-          cartId_productId: {
-            cartId: cart.id,
-            productId: item.productId,
-          },
-        },
-        update: { quantity: nextQuantity },
-        create: {
-          cartId: cart.id,
-          productId: item.productId,
-          quantity,
-        },
-      });
+      const existingRow = await tx.cartItem.findFirst({ where: { cartId: cart.id, productId: item.productId, variantId: null }, select: { id: true } });
+      if (existingRow) await tx.cartItem.update({ where: { id: existingRow.id }, data: { quantity: nextQuantity } });
+      else await tx.cartItem.create({ data: { cartId: cart.id, productId: item.productId, quantity } });
     }
   });
 

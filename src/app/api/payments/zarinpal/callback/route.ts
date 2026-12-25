@@ -101,8 +101,8 @@ async function consumeOnlyOrderedCartQuantities(
 
   let changed = false;
   for (const item of aggregateOrderItems(items)) {
-    const cartItem = await tx.cartItem.findUnique({
-      where: { cartId_productId: { cartId: cart.id, productId: item.productId } },
+    const cartItem = await tx.cartItem.findFirst({
+      where: { cartId: cart.id, productId: item.productId, variantId: null },
       select: { id: true, quantity: true },
     });
     if (!cartItem) continue;

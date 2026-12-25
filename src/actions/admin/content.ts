@@ -3,7 +3,7 @@
 import { createAuditLog } from "@/lib/admin-audit";
 import { ensureAdminAction, ensureRoleAccess } from "@/lib/auth";
 import { revalidateAdminSurface, revalidateStorefrontContent, revalidateStorefrontProduct } from "@/lib/storefront-revalidate";
-import { blogCategorySchema, blogPostSchema, couponSchema, marketingBannerSchema } from "@/lib/validators";
+import { blogCategorySchema, blogPostSchema, couponSchema, managedPageMediaSchema, managedPageSchema, marketingBannerSchema } from "@/lib/validators";
 import {
   archiveBlogPost,
   deleteCoupon,
@@ -12,6 +12,10 @@ import {
   saveBlogPost,
   saveCoupon,
   saveMarketingBanner,
+  deleteManagedPage,
+  deleteManagedPageMedia,
+  saveManagedPage,
+  saveManagedPageMedia,
 } from "@/services/admin/mutations";
 
 import type { ActionResult } from "./types";
@@ -123,6 +127,7 @@ export async function saveBlogPostAction(formData: FormData): Promise<ActionResu
     tags: formData.get("tags"),
     faqItems: formData.get("faqItems"),
     relatedProductSlugs: formData.getAll("relatedProductSlugs"),
+    authorId: raw.authorId || undefined,
   });
 
   if (!parsed.success) {
@@ -162,6 +167,78 @@ export async function archiveBlogPostAction(formData: FormData): Promise<void> {
     action: "archive",
     summary: "یک مقاله مجله آرشیو شد.",
   });
+  revalidateAdminSurface();
+  revalidateStorefrontContent();
+}
+
+export async function saveManagedPageAction(formData: FormData): Promise<ActionResult> {
+  const { userId, session } = await ensureAdminAction();
+  const role = (session as { user?: { role?: string | null } } | null)?.user?.role ?? null;
+  ensureRoleAccess(role, ["ADMIN", "CONTENT_MANAGER"]);
+  const raw = Object.fromEntries(formData);
+  const parsed = managedPageSchema.safeParse({
+    ...raw,
+    noIndex: parseCheckbox(formData.get("noIndex")),
+    faqEnabled: parseCheckbox(formData.get("faqEnabled")),
+    videoEnabled: parseCheckbox(formData.get("videoEnabled")),
+    audioEnabled: parseCheckbox(formData.get("audioEnabled")),
+    faqItems: raw.faqItems ?? "[]",
+    contentUpdatedAt: raw.contentUpdatedAt || undefined,
+  });
+  if (!parsed.success) return { success: false, errors: parsed.error.flatten().fieldErrors };
+  await saveManagedPage({
+    ...parsed.data,
+    noIndex: parsed.data.noIndex ?? false,
+    faqEnabled: parsed.data.faqEnabled ?? true,
+    videoEnabled: parsed.data.videoEnabled ?? true,
+    audioEnabled: parsed.data.audioEnabled ?? true,
+    faqItems: parsed.data.faqItems,
+  });
+  await createAuditLog({ actorUserId: userId, targetType: "managed_page", targetId: parsed.data.id ?? parsed.data.pageKey, action: parsed.data.id ? "update" : "create", summary: `صفحه «${parsed.data.pageKey}» ذخیره شد.` });
+  revalidateAdminSurface();
+  revalidateStorefrontContent();
+  return { success: true };
+}
+
+export async function deleteManagedPageAction(formData: FormData): Promise<void> {
+  const { userId, session } = await ensureAdminAction();
+  const role = (session as { user?: { role?: string | null } } | null)?.user?.role ?? null;
+  ensureRoleAccess(role, ["ADMIN", "CONTENT_MANAGER"]);
+  const id = formData.get("id");
+  if (typeof id !== "string" || !id) throw new Error("شناسه صفحه نامعتبر است.");
+  await deleteManagedPage(id);
+  await createAuditLog({ actorUserId: userId, targetType: "managed_page", targetId: id, action: "delete", summary: "یک صفحه محتوایی حذف شد." });
+  revalidateAdminSurface();
+  revalidateStorefrontContent();
+}
+
+export async function saveManagedPageMediaAction(formData: FormData): Promise<ActionResult> {
+  const { userId, session } = await ensureAdminAction();
+  const role = (session as { user?: { role?: string | null } } | null)?.user?.role ?? null;
+  ensureRoleAccess(role, ["ADMIN", "CONTENT_MANAGER"]);
+  const raw = Object.fromEntries(formData);
+  const parsed = managedPageMediaSchema.safeParse({
+    ...raw,
+    durationSeconds: raw.durationSeconds ? Number(raw.durationSeconds) : undefined,
+    sortOrder: raw.sortOrder ? Number(raw.sortOrder) : undefined,
+    isVisible: parseCheckbox(formData.get("isVisible")),
+  });
+  if (!parsed.success) return { success: false, errors: parsed.error.flatten().fieldErrors };
+  await saveManagedPageMedia({ ...parsed.data, isVisible: parsed.data.isVisible ?? false });
+  await createAuditLog({ actorUserId: userId, targetType: "managed_page_media", targetId: parsed.data.id ?? parsed.data.title, action: parsed.data.id ? "update" : "create", summary: `رسانه «${parsed.data.title}» ذخیره شد.` });
+  revalidateAdminSurface();
+  revalidateStorefrontContent();
+  return { success: true };
+}
+
+export async function deleteManagedPageMediaAction(formData: FormData): Promise<void> {
+  const { userId, session } = await ensureAdminAction();
+  const role = (session as { user?: { role?: string | null } } | null)?.user?.role ?? null;
+  ensureRoleAccess(role, ["ADMIN", "CONTENT_MANAGER"]);
+  const id = formData.get("id");
+  if (typeof id !== "string" || !id) throw new Error("شناسه رسانه نامعتبر است.");
+  await deleteManagedPageMedia(id);
+  await createAuditLog({ actorUserId: userId, targetType: "managed_page_media", targetId: id, action: "delete", summary: "یک رسانه صفحه حذف شد." });
   revalidateAdminSurface();
   revalidateStorefrontContent();
 }

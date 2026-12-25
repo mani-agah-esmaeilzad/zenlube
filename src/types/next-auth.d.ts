@@ -1,3 +1,6 @@
+import "next-auth";
+import "next-auth/jwt";
+
 declare module "next-auth" {
   interface Session {
     user: {
@@ -6,6 +9,7 @@ declare module "next-auth" {
       email?: string | null;
       image?: string | null;
       role?: string | null;
+      isGuest?: boolean;
     };
   }
 
@@ -17,5 +21,6 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     role?: string | null;
+    isGuest?: boolean;
   }
 }

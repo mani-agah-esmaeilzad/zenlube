@@ -8,9 +8,11 @@ type MediaUploadFieldProps = {
   defaultValue?: string | null;
   description?: string;
   disabled?: boolean;
+  accept?: string;
+  preview?: "image" | "video" | "audio" | "none";
 };
 
-export function MediaUploadField({ name, label, defaultValue, description, disabled }: MediaUploadFieldProps) {
+export function MediaUploadField({ name, label, defaultValue, description, disabled, accept = "image/*", preview = "image" }: MediaUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(defaultValue ?? "");
@@ -87,7 +89,7 @@ export function MediaUploadField({ name, label, defaultValue, description, disab
       </div>
       <input
         type="file"
-        accept="image/*"
+        accept={accept}
         ref={fileInputRef}
         onChange={handleFileChange}
         className="hidden"
@@ -95,12 +97,14 @@ export function MediaUploadField({ name, label, defaultValue, description, disab
       />
       {description && <p className="text-[11px] text-slate-500">{description}</p>}
       {error && <p className="text-[11px] text-red-500">{error}</p>}
-      {value && (
+      {value && preview === "image" && (
         <div className="mt-2 overflow-hidden rounded-2xl border border-slate-200">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={value} alt={label} className="h-32 w-full object-cover" />
         </div>
       )}
+      {value && preview === "video" ? <video controls className="mt-2 max-h-48 w-full rounded-2xl border border-slate-200" src={value} /> : null}
+      {value && preview === "audio" ? <audio controls className="mt-2 w-full" src={value} /> : null}
     </div>
   );
 }

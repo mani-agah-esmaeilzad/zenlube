@@ -16,12 +16,14 @@ type SessionWithUserId = {
   [key: string]: unknown;
 };
 
+const AUTH_REQUIRED_MESSAGE = "برای مدیریت سبد خرید ابتدا وارد شوید.";
+
 async function requireSession(): Promise<SessionWithUserId> {
   const session = await getAppSession();
   const userId = (session as { user?: { id?: string } } | null)?.user?.id;
 
   if (!session || !userId) {
-    throw new Error("برای مدیریت سبد خرید ابتدا وارد شوید.");
+    throw new Error(AUTH_REQUIRED_MESSAGE);
   }
 
   const baseSession = session as { user?: Record<string, unknown> };
@@ -69,7 +71,7 @@ export async function markCartActivityAction(stage: "cart" | "checkout") {
   }
 }
 
-export async function addToCartAction(input: { productId: string; quantity?: number }) {
+export async function addToCartAction(input: { productId: string; variantId?: string | null; quantity?: number }) {
   try {
     const session = await requireSession();
 
@@ -86,18 +88,22 @@ export async function addToCartAction(input: { productId: string; quantity?: num
 
     const product = await prisma.product.findUnique({
       where: { id: productId },
-      select: { slug: true, stock: true, price: true, promotion: true },
+      select: { id: true, slug: true, stock: true, price: true, promotion: true, variants: { where: { isActive: true }, orderBy: [{ isDefault: "desc" }, { displayOrder: "asc" }] } },
     });
 
     if (!isStorefrontVisibleProduct(product)) {
       return { success: false, message: "این محصول در فروشگاه پیدا نشد." };
     }
 
-    if (resolveProductPricing(product).effectivePrice <= 0) {
+    const selectedVariant = input.variantId ? product.variants.find((variant) => variant.id === input.variantId) : product.variants[0];
+    const stock = selectedVariant ? selectedVariant.stock : product.stock;
+    const variantPrice = selectedVariant?.discountedPrice ?? selectedVariant?.regularPrice;
+    const resolvedPrice = variantPrice != null ? Number(variantPrice) : resolveProductPricing(product).effectivePrice;
+    if (resolvedPrice <= 0) {
       return { success: false, message: "قیمت این محصول هنوز برای خرید نهایی نشده است." };
     }
 
-    if (product.stock < quantity) {
+    if (stock < quantity) {
       return { success: false, message: "موجودی این محصول کافی نیست." };
     }
 
@@ -112,11 +118,11 @@ export async function addToCartAction(input: { productId: string; quantity?: num
         create: { userId: session.user.id, lastCartSeenAt: new Date() },
       });
 
-      const existingItem = await tx.cartItem.findUnique({
-        where: { cartId_productId: { cartId: cart.id, productId } },
-        select: { quantity: true },
+      const existingItem = await tx.cartItem.findFirst({
+        where: { cartId: cart.id, productId, variantId: selectedVariant?.id ?? null },
+        select: { id: true, quantity: true },
       });
-      if ((existingItem?.quantity ?? 0) + quantity > product.stock) {
+      if ((existingItem?.quantity ?? 0) + quantity > stock) {
         return false;
       }
 
@@ -130,22 +136,11 @@ export async function addToCartAction(input: { productId: string; quantity?: num
         },
       });
 
-      await tx.cartItem.upsert({
-        where: {
-          cartId_productId: {
-            cartId: cart.id,
-            productId,
-          },
-        },
-        update: {
-          quantity: { increment: quantity },
-        },
-        create: {
-          cartId: cart.id,
-          productId,
-          quantity,
-        },
-      });
+      if (existingItem) {
+        await tx.cartItem.update({ where: { id: existingItem.id }, data: { quantity: { increment: quantity } } });
+      } else {
+        await tx.cartItem.create({ data: { cartId: cart.id, productId, variantId: selectedVariant?.id, quantity } });
+      }
 
       return true;
     });
@@ -157,14 +152,16 @@ export async function addToCartAction(input: { productId: string; quantity?: num
     revalidatePath("/cart");
     return { success: true };
   } catch (error) {
+    const message = error instanceof Error ? error.message : "خطای ناشناخته‌ای رخ داد.";
     return {
       success: false,
-      message: error instanceof Error ? error.message : "خطای ناشناخته‌ای رخ داد.",
+      code: message === AUTH_REQUIRED_MESSAGE ? ("AUTH_REQUIRED" as const) : undefined,
+      message,
     };
   }
 }
 
-export async function updateCartItemAction(input: { productId: string; quantity: number }) {
+export async function updateCartItemAction(input: { productId: string; variantId?: string | null; quantity: number }) {
   try {
     const session = await requireSession();
 
@@ -183,14 +180,17 @@ export async function updateCartItemAction(input: { productId: string; quantity:
 
     const product = await prisma.product.findUnique({
       where: { id: parsed.data.productId },
-      select: { slug: true, stock: true, price: true, promotion: true },
+      select: { slug: true, stock: true, price: true, promotion: true, variants: { where: { isActive: true } } },
     });
 
-    if (!isStorefrontVisibleProduct(product) || resolveProductPricing(product).effectivePrice <= 0) {
+    const variant = input.variantId ? product?.variants.find((item) => item.id === input.variantId) : null;
+    const stock = variant?.stock ?? product?.stock ?? 0;
+    const price = variant ? Number(variant.discountedPrice ?? variant.regularPrice ?? 0) : (product ? resolveProductPricing(product).effectivePrice : 0);
+    if (!isStorefrontVisibleProduct(product) || price <= 0) {
       return { success: false, message: "این محصول در حال حاضر قابل خرید نیست." };
     }
 
-    if (product.stock < parsed.data.quantity) {
+    if (stock < parsed.data.quantity) {
       return { success: false, message: "موجودی این محصول کافی نیست." };
     }
 
@@ -204,17 +204,9 @@ export async function updateCartItemAction(input: { productId: string; quantity:
           checkoutLastSeenAt: null,
         },
       });
-      await tx.cartItem.update({
-        where: {
-          cartId_productId: {
-            cartId: cart.id,
-            productId: parsed.data.productId,
-          },
-        },
-        data: {
-          quantity: parsed.data.quantity,
-        },
-      });
+      const item = await tx.cartItem.findFirst({ where: { cartId: cart.id, productId: parsed.data.productId, variantId: input.variantId ?? null }, select: { id: true } });
+      if (!item) throw new Error("آیتم سبد خرید یافت نشد.");
+      await tx.cartItem.update({ where: { id: item.id }, data: { quantity: parsed.data.quantity } });
     });
 
     revalidatePath("/cart");
@@ -227,7 +219,7 @@ export async function updateCartItemAction(input: { productId: string; quantity:
   }
 }
 
-export async function removeCartItemAction(productId: string) {
+export async function removeCartItemAction(productId: string, variantId?: string | null) {
   try {
     const session = await requireSession();
 
@@ -249,14 +241,9 @@ export async function removeCartItemAction(productId: string) {
           checkoutLastSeenAt: null,
         },
       });
-      await tx.cartItem.delete({
-        where: {
-          cartId_productId: {
-            cartId: cart.id,
-            productId,
-          },
-        },
-      });
+      const item = await tx.cartItem.findFirst({ where: { cartId: cart.id, productId, variantId: variantId ?? null }, select: { id: true } });
+      if (!item) throw new Error("آیتم سبد خرید یافت نشد.");
+      await tx.cartItem.delete({ where: { id: item.id } });
     });
 
     revalidatePath("/cart");

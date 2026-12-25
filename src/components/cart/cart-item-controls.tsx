@@ -7,16 +7,17 @@ import { cn } from "@/lib/utils";
 
 type CartItemControlsProps = {
   productId: string;
+  variantId?: string | null;
   quantity: number;
 };
 
-export function CartItemControls({ productId, quantity }: CartItemControlsProps) {
+export function CartItemControls({ productId, variantId, quantity }: CartItemControlsProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const updateQuantity = (nextQuantity: number) => {
     startTransition(async () => {
-      await updateCartItemAction({ productId, quantity: nextQuantity });
+      await updateCartItemAction({ productId, variantId, quantity: nextQuantity });
       router.refresh();
     });
   };
@@ -50,7 +51,7 @@ export function CartItemControls({ productId, quantity }: CartItemControlsProps)
         type="button"
         onClick={() =>
           startTransition(async () => {
-            await removeCartItemAction(productId);
+            await removeCartItemAction(productId, variantId);
             router.refresh();
           })
         }

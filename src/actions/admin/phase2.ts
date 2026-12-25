@@ -1,0 +1,89 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { ensureAdminAction, ensureRoleAccess } from "@/lib/auth";
+import { createAuditLog } from "@/lib/admin-audit";
+import prisma from "@/lib/prisma";
+import type { ActionResult } from "./types";
+
+function text(value: FormDataEntryValue | null) { return String(value ?? "").trim(); }
+function int(value: FormDataEntryValue | null, fallback = 0) { const n = Number(value); return Number.isFinite(n) ? Math.trunc(n) : fallback; }
+function json(value: FormDataEntryValue | null, fallback: unknown = {}) { try { return value ? JSON.parse(String(value)) : fallback; } catch { return fallback; } }
+async function admin() { const auth = await ensureAdminAction(); const role = (auth.session as { user?: { role?: string } } | null)?.user?.role; ensureRoleAccess(role, ["ADMIN", "CONTENT_MANAGER", "OPERATIONS_MANAGER"]); return auth; }
+function done() { revalidatePath("/admin"); revalidatePath("/products", "layout"); revalidatePath("/blog", "layout"); revalidatePath("/cars", "layout"); return { success: true } as ActionResult; }
+
+export async function saveProductVariantAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin();
+  const id = text(formData.get("id"));
+  const productId = text(formData.get("productId"));
+  const title = text(formData.get("title"));
+  if (!productId || !title) return { success: false, message: "محصول و عنوان تنوع الزامی است." };
+  const data = { productId, title, sku: text(formData.get("sku")) || null, barcode: text(formData.get("barcode")) || null, gtin: text(formData.get("gtin")) || null, mpn: text(formData.get("mpn")) || null, volumeLit: formData.get("volumeLit") ? Number(formData.get("volumeLit")) : null, regularPrice: formData.get("regularPrice") ? Number(formData.get("regularPrice")) : null, discountedPrice: formData.get("discountedPrice") ? Number(formData.get("discountedPrice")) : null, stock: Math.max(0, int(formData.get("stock"))), weightGrams: formData.get("weightGrams") ? int(formData.get("weightGrams")) : null, imageUrls: text(formData.get("imageUrls")).split(/\r?\n|,/).map((v) => v.trim()).filter(Boolean), isActive: formData.get("isActive") !== "off", displayOrder: int(formData.get("displayOrder")), isDefault: formData.get("isDefault") === "on" };
+  const saved = id ? await prisma.productVariant.update({ where: { id }, data }) : await prisma.productVariant.create({ data });
+  if (data.isDefault) await prisma.productVariant.updateMany({ where: { productId, NOT: { id: saved.id } }, data: { isDefault: false } });
+  await createAuditLog({ actorUserId: userId, targetType: "product_variant", targetId: saved.id, action: id ? "update" : "create", summary: `تنوع «${title}» ذخیره شد.` });
+  return done();
+}
+
+export async function deleteProductVariantAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin(); const id = text(formData.get("id")); if (!id) return { success: false, message: "تنوع نامعتبر است." };
+  await prisma.productVariant.delete({ where: { id } }); await createAuditLog({ actorUserId: userId, targetType: "product_variant", targetId: id, action: "delete", summary: "تنوع محصول حذف شد." }); return done();
+}
+
+export async function saveAttributeDefinitionAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin(); const id = text(formData.get("id")); const name = text(formData.get("name")); const slug = text(formData.get("slug"));
+  if (!name || !slug) return { success: false, message: "نام و slug ویژگی الزامی است." };
+  const data = { name, slug, fieldType: text(formData.get("fieldType")) as "TEXT" | "NUMBER" | "SELECT" | "MULTI_SELECT" | "BOOLEAN" | "MEASUREMENT" | "JSON", unit: text(formData.get("unit")) || null, categoryIds: text(formData.get("categoryIds")).split(",").map((v) => v.trim()).filter(Boolean), isRequired: formData.get("isRequired") === "on", isFilterable: formData.get("isFilterable") === "on", isComparable: formData.get("isComparable") === "on", isVisible: formData.get("isVisible") !== "off", displayOrder: int(formData.get("displayOrder")) };
+  const saved = id ? await prisma.productAttributeDefinition.update({ where: { id }, data }) : await prisma.productAttributeDefinition.create({ data });
+  await createAuditLog({ actorUserId: userId, targetType: "attribute_definition", targetId: saved.id, action: id ? "update" : "create", summary: `ویژگی «${name}» ذخیره شد.` }); return done();
+}
+
+export async function saveProductAttributeValueAction(formData: FormData): Promise<ActionResult> {
+  await admin(); const definitionId = text(formData.get("definitionId")); const productId = text(formData.get("productId")) || null; const variantId = text(formData.get("variantId")) || null;
+  if (!definitionId || (!productId && !variantId)) return { success: false, message: "ویژگی و محصول/تنوع الزامی است." };
+  await prisma.productAttributeValue.deleteMany({ where: { definitionId, productId, variantId } });
+  await prisma.productAttributeValue.create({ data: { definitionId, productId, variantId, valueText: text(formData.get("valueText")) || null, valueNumber: formData.get("valueNumber") ? Number(formData.get("valueNumber")) : null, valueBoolean: formData.get("valueBoolean") === "true" ? true : formData.get("valueBoolean") === "false" ? false : null, valueJson: formData.get("valueJson") ? json(formData.get("valueJson")) : undefined } });
+  return done();
+}
+
+export async function saveRecommendationAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin(); const sourceId = text(formData.get("sourceId")); const targetId = text(formData.get("targetId"));
+  if (!sourceId || !targetId || sourceId === targetId) return { success: false, message: "محصول مبدا و مقصد باید متفاوت باشند." };
+  const saved = await prisma.productRecommendation.upsert({ where: { sourceId_targetId: { sourceId, targetId } }, update: { reason: text(formData.get("reason")) || null, sortOrder: int(formData.get("sortOrder")), isActive: formData.get("isActive") !== "off" }, create: { sourceId, targetId, reason: text(formData.get("reason")) || null, sortOrder: int(formData.get("sortOrder")) } });
+  await createAuditLog({ actorUserId: userId, targetType: "product_recommendation", targetId: saved.id, action: "upsert", summary: "محصول مشابه دستی ذخیره شد." }); return done();
+}
+
+export async function saveRecommendationRuleAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin(); const id = text(formData.get("id")); const name = text(formData.get("name")); if (!name) return { success: false, message: "نام قانون الزامی است." };
+  const data = { name, mode: text(formData.get("mode")) as "AUTOMATIC" | "MANUAL" | "COMBINED", conditions: json(formData.get("conditions"), {}), weight: int(formData.get("weight"), 1), priority: int(formData.get("priority")), maxItems: Math.max(1, int(formData.get("maxItems"), 6)), isActive: formData.get("isActive") !== "off", sectionTitle: text(formData.get("sectionTitle")) || null };
+  const saved = id ? await prisma.productRecommendationRule.update({ where: { id }, data }) : await prisma.productRecommendationRule.create({ data }); await createAuditLog({ actorUserId: userId, targetType: "recommendation_rule", targetId: saved.id, action: id ? "update" : "create", summary: "قانون محصولات مشابه ذخیره شد." }); return done();
+}
+
+export async function moderateProductReviewAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin(); const id = text(formData.get("id")); const status = text(formData.get("status")) as "PENDING" | "APPROVED" | "REJECTED" | "HIDDEN"; if (!id) return { success: false, message: "نظر نامعتبر است." };
+  const review = await prisma.productReview.update({ where: { id }, data: { status, adminResponse: text(formData.get("adminResponse")) || null, respondedAt: text(formData.get("adminResponse")) ? new Date() : null } });
+  const aggregate = await prisma.productReview.aggregate({ where: { productId: review.productId, status: "APPROVED" }, _avg: { rating: true }, _count: { _all: true } });
+  await prisma.product.update({ where: { id: review.productId }, data: { averageRating: aggregate._avg.rating == null ? null : Number(aggregate._avg.rating.toFixed(1)), reviewCount: aggregate._count._all } });
+  await createAuditLog({ actorUserId: userId, targetType: "product_review", targetId: id, action: "moderate", summary: `وضعیت نظر به ${status} تغییر کرد.` }); return done();
+}
+
+export async function answerProductQuestionAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin(); const id = text(formData.get("id")); const answer = text(formData.get("answer")); if (!id || !answer) return { success: false, message: "پاسخ نمی‌تواند خالی باشد." };
+  await prisma.productQuestion.update({ where: { id }, data: { answer, status: "ANSWERED", answeredAt: new Date() } }); await createAuditLog({ actorUserId: userId, targetType: "product_question", targetId: id, action: "answer", summary: "پرسش محصول پاسخ داده شد." }); return done();
+}
+
+export async function saveStorePolicyAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin(); const id = text(formData.get("id")); const key = text(formData.get("key")); const title = text(formData.get("title")); const content = text(formData.get("content")); if (!key || !title || !content) return { success: false, message: "کلید، عنوان و متن سیاست الزامی است." };
+  const data = { scope: text(formData.get("scope")) as "GLOBAL" | "CATEGORY" | "PRODUCT", key, title, content, settings: formData.get("settings") ? json(formData.get("settings")) : undefined, categoryId: text(formData.get("categoryId")) || null, productId: text(formData.get("productId")) || null, isVisible: formData.get("isVisible") !== "off" };
+  const saved = id ? await prisma.storePolicy.update({ where: { id }, data }) : await prisma.storePolicy.create({ data }); await createAuditLog({ actorUserId: userId, targetType: "store_policy", targetId: saved.id, action: id ? "update" : "create", summary: `سیاست «${title}» ذخیره شد.` }); return done();
+}
+
+export async function saveMediaMetadataAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin(); const id = text(formData.get("id")); if (!id) return { success: false, message: "رسانه نامعتبر است." };
+  await prisma.mediaAsset.update({ where: { id }, data: { alt: text(formData.get("alt")) || null, title: text(formData.get("title")) || null, optimizationQuality: Math.min(100, Math.max(1, int(formData.get("quality"), 82))), optimizationStatus: "READY" } }); await createAuditLog({ actorUserId: userId, targetType: "media_asset", targetId: id, action: "update", summary: "اطلاعات رسانه ذخیره شد." }); return done();
+}
+
+export async function saveCategoryGuideAction(formData: FormData): Promise<ActionResult> { await admin(); const id = text(formData.get("id")); if (!id) return { success: false, message: "دسته نامعتبر است." }; await prisma.category.update({ where: { id }, data: { parentId: text(formData.get("parentId")) || null, guideTable: json(formData.get("guideTable"), []), relatedArticleIds: text(formData.get("relatedArticleIds")).split(",").map((v) => v.trim()).filter(Boolean), sectionSettings: json(formData.get("sectionSettings"), {}) } }); return done(); }
+export async function saveBrandContentAction(formData: FormData): Promise<ActionResult> { await admin(); const id = text(formData.get("id")); if (!id) return { success: false, message: "برند نامعتبر است." }; await prisma.brand.update({ where: { id }, data: { nameEn: text(formData.get("nameEn")) || null, countryOfOrigin: text(formData.get("countryOfOrigin")) || null, manufacturerInfo: text(formData.get("manufacturerInfo")) || null, topContent: text(formData.get("topContent")) || null, bottomContent: text(formData.get("bottomContent")) || null, representationCertificates: json(formData.get("representationCertificates"), []), certificateDescription: text(formData.get("certificateDescription")) || null, seoTitle: text(formData.get("seoTitle")) || null, seoDescription: text(formData.get("seoDescription")) || null, h1: text(formData.get("h1")) || null, canonicalUrl: text(formData.get("canonicalUrl")) || null, noIndex: formData.get("noIndex") === "on" } }); return done(); }
+export async function saveCarContentAction(formData: FormData): Promise<ActionResult> { await admin(); const id = text(formData.get("id")); if (!id) return { success: false, message: "خودرو نامعتبر است." }; await prisma.car.update({ where: { id }, data: { seoTitle: text(formData.get("seoTitle")) || null, seoDescription: text(formData.get("seoDescription")) || null, h1: text(formData.get("h1")) || null, canonicalUrl: text(formData.get("canonicalUrl")) || null, topContent: text(formData.get("topContent")) || null, bottomContent: text(formData.get("bottomContent")) || null, technicalSource: text(formData.get("technicalSource")) || null, technicalSpecs: json(formData.get("technicalSpecs"), {}), faqItems: json(formData.get("faqItems"), []), customSchemaJson: text(formData.get("customSchemaJson")) || null, noIndex: formData.get("noIndex") === "on" } }); return done(); }
+export async function saveArticleFeatureSettingsAction(formData: FormData): Promise<ActionResult> { const { userId } = await admin(); const data = { isEnabled: formData.get("isEnabled") !== "off", tocEnabled: formData.get("tocEnabled") !== "off", tocMinHeadings: Math.max(1, int(formData.get("tocMinHeadings"), 2)), tocLevels: text(formData.get("tocLevels")).split(",").map((v) => int(v)).filter((v) => [2,3,4].includes(v)), readingTimeEnabled: formData.get("readingTimeEnabled") !== "off", readingSpeedWpm: Math.max(80, int(formData.get("readingSpeedWpm"), 220)), publishedDateVisible: formData.get("publishedDateVisible") !== "off", updatedDateVisible: formData.get("updatedDateVisible") !== "off", progressEnabled: formData.get("progressEnabled") !== "off" }; await prisma.articleFeatureSetting.upsert({ where: { id: "default" }, update: data, create: { id: "default", ...data } }); await createAuditLog({ actorUserId: userId, targetType: "article_features", targetId: "default", action: "update", summary: "تنظیمات قابلیت‌های مقاله ذخیره شد." }); return done(); }

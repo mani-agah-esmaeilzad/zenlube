@@ -2,12 +2,14 @@
 
 import type { SVGProps } from "react";
 import { useState, useTransition } from "react";
+import { signIn } from "next-auth/react";
 import { addToCartAction } from "@/actions/cart";
 import { useToast } from "@/components/ui/toast-provider";
 import { cn } from "@/lib/utils";
 
 type AddToCartButtonProps = {
   productId: string;
+  variantId?: string | null;
   className?: string;
   disabled?: boolean;
   quantity?: number;
@@ -22,6 +24,7 @@ const sizeStyles = {
 
 export function AddToCartButton({
   productId,
+  variantId,
   className,
   disabled = false,
   quantity = 1,
@@ -39,7 +42,12 @@ export function AddToCartButton({
     }
     startTransition(async () => {
       setFeedback(null);
-      const result = await addToCartAction({ productId, quantity });
+      let result = await addToCartAction({ productId, variantId, quantity });
+      if (result?.code === "AUTH_REQUIRED") {
+        // Shoppers don't need to sign up first: a silent guest account holds their cart.
+        const guest = await signIn("guest", { redirect: false });
+        if (guest?.ok) result = await addToCartAction({ productId, variantId, quantity });
+      }
       if (!result?.success) {
         const message = result?.message ?? "افزودن به سبد با خطا مواجه شد.";
         setFeedbackTone("error");

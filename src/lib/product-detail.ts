@@ -1,10 +1,14 @@
 import type { Brand, Car, Category, Product, ProductCar } from "@/generated/prisma";
 import { isAllowedOilbarImageSource } from "@/lib/local-assets";
 
-type ProductDetailRecord = Product & {
-  brand: Brand;
-  category: Category;
-  carMappings: Array<ProductCar & { car: Car }>;
+type ProductDetailRecord = Partial<Product> & {
+  id: string;
+  name: string;
+  stock: number;
+  videos: string[];
+  brand: Partial<Brand> & { name: string; slug: string };
+  category: Partial<Category> & { name: string; slug: string };
+  carMappings: Array<{ id: string; productId?: string; carId?: string; note?: string | null; createdAt?: Date; car: Partial<Car> & { id: string; slug: string; manufacturer: string; model: string } }>;
 };
 
 export type ProductGalleryItem = {

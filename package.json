@@ -22,6 +22,7 @@
     "seed:unium": "tsx prisma/seed-unium-octane-booster.ts",
     "seed:persia-sign-packs": "tsx prisma/seed-persia-sign-packs.ts",
     "seed:magazine": "tsx prisma/seed-magazine-content.ts",
+    "media:sync": "tsx scripts/sync-media-assets.ts",
     "vehicles:bama:draft": "tsx scripts/scrape-bama-vehicles.ts",
     "vehicles:bama:details": "tsx scripts/scrape-bama-vehicle-details.ts",
     "vehicles:oil:liqui": "tsx scripts/scrape-liqui-moly-oil-specs.ts",
@@ -49,6 +50,7 @@
     "prisma": "^6.17.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
+    "sharp": "^0.34.5",
     "sms-typescript": "^1.0.2",
     "zod": "^4.1.12"
   },

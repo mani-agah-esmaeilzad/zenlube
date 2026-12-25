@@ -163,6 +163,7 @@ export async function createProductReviewAction(
           rating: input.rating,
           comment: input.comment ?? null,
           isVerifiedPurchase: Boolean(verifiedPurchase),
+          status: "PENDING",
         },
       });
     } else {
@@ -175,12 +176,13 @@ export async function createProductReviewAction(
           rating: input.rating,
           comment: input.comment ?? null,
           isVerifiedPurchase: Boolean(verifiedPurchase),
+          status: "PENDING",
         },
       });
     }
 
     const aggregate = await prisma.productReview.aggregate({
-      where: { productId: input.productId },
+      where: { productId: input.productId, status: "APPROVED" },
       _avg: { rating: true },
       _count: { _all: true },
     });

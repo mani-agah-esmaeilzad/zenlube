@@ -5,6 +5,7 @@ import { useActionState, useEffect, useRef } from "react";
 import { saveBlogCategoryAction, saveBlogPostAction } from "@/actions/admin";
 import type { ActionResult } from "@/actions/admin/types";
 import type { AdminBlogCategory, AdminBlogPost, AdminContentProductOption } from "@/services/admin/types";
+import { RichArticleEditor } from "@/components/admin/forms/rich-article-editor";
 
 type FormState = { status: "idle" } | { status: "submitted"; result: ActionResult };
 
@@ -46,10 +47,12 @@ export function BlogPostForm({
   categories,
   post,
   products,
+  authors = [],
 }: {
   categories: AdminBlogCategory[];
   post?: AdminBlogPost;
   products: AdminContentProductOption[];
+  authors?: Array<{ id: string; fullName: string; isActive: boolean }>;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, isPending] = useActionState(saveBlogPostReducer, initialState);
@@ -68,7 +71,7 @@ export function BlogPostForm({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-[#111827]">{post ? "ویرایش مقاله" : "ایجاد مقاله مجله"}</p>
-          <p className="mt-1 text-[11px] leading-5 text-[#667085]">متن مقاله فعلاً با Markdown ساده ذخیره می‌شود؛ تیترها را با ### و لیست‌ها را با - بنویسید.</p>
+          <p className="mt-1 text-[11px] leading-5 text-[#667085]">ویرایشگر امن Markdown برای تیتر، فهرست، نقل‌قول، لینک و کارت‌های پویا؛ قیمت کارت محصول از دیتابیس خوانده می‌شود.</p>
         </div>
         {post ? <a href={`/blog/${post.slug}`} target="_blank" className="text-xs font-extrabold text-[#B45309]">مشاهده صفحه</a> : null}
       </div>
@@ -77,7 +80,7 @@ export function BlogPostForm({
         <Field name="title" placeholder="عنوان مقاله" defaultValue={post?.title} errors={readErrors(state, "title")} disabled={isPending} />
         <Field name="slug" placeholder="mg6-engine-oil-guide" defaultValue={post?.slug} errors={readErrors(state, "slug")} disabled={isPending} />
         <Textarea name="excerpt" placeholder="خلاصه کوتاه برای کارت، گوگل و ابتدای مقاله" defaultValue={post?.excerpt ?? ""} errors={readErrors(state, "excerpt")} disabled={isPending} rows={3} />
-        <Textarea name="content" placeholder="متن کامل مقاله" defaultValue={post?.content ?? ""} errors={readErrors(state, "content")} disabled={isPending} rows={10} />
+        <label className="text-xs font-bold text-[#374151]">متن کامل مقاله<RichArticleEditor name="content" defaultValue={post?.content ?? ""} disabled={isPending} error={readErrors(state, "content")} /></label>
 
         <div className="grid gap-3 md:grid-cols-2">
           <label className="text-xs font-bold text-[#374151]">
@@ -103,6 +106,7 @@ export function BlogPostForm({
         <div className="grid gap-3 md:grid-cols-2">
           <Field name="coverImage" placeholder="آدرس تصویر کاور" defaultValue={post?.coverImage ?? ""} errors={readErrors(state, "coverImage")} disabled={isPending} />
           <Field name="authorName" placeholder="نویسنده" defaultValue={post?.authorName ?? "تیم تحریریه Oilbar"} errors={readErrors(state, "authorName")} disabled={isPending} />
+          <label className="text-xs font-bold text-[#374151]">پروفایل نویسنده<select name="authorId" defaultValue={post?.authorId ?? ""} className="input-zen mt-1" disabled={isPending}><option value="">بدون پروفایل</option>{authors.map((author) => <option key={author.id} value={author.id}>{author.fullName}</option>)}</select></label>
           <Field name="readMinutes" type="number" placeholder="زمان مطالعه" defaultValue={String(post?.readMinutes ?? 5)} errors={readErrors(state, "readMinutes")} disabled={isPending} />
           <Field name="publishedAt" type="datetime-local" defaultValue={formatLocalDateTime(post?.publishedAt)} errors={readErrors(state, "publishedAt")} disabled={isPending} />
           <Field name="sortOrder" type="number" placeholder="ترتیب نمایش" defaultValue={String(post?.sortOrder ?? 0)} errors={readErrors(state, "sortOrder")} disabled={isPending} />

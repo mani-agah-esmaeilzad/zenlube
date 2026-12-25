@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AddToCartButton } from "@/components/product/add-to-cart-button";
 import { QuantitySelector } from "@/components/product/quantity-selector";
@@ -18,6 +18,14 @@ type ProductPurchasePanelProps = {
   productId: string;
   stock: number;
   wishlistActive?: boolean;
+  variants?: Array<{
+    id: string;
+    title: string;
+    stock: number;
+    regularPrice: number | null;
+    discountedPrice: number | null;
+    isDefault: boolean;
+  }>;
 };
 
 const benefits = [
@@ -37,15 +45,29 @@ export function ProductPurchasePanel({
   productId,
   stock,
   wishlistActive = false,
+  variants = [],
 }: ProductPurchasePanelProps) {
   const [quantity, setQuantity] = useState(1);
-  const finalPrice = useMemo(() => formatProductCardPrice(Number(price)), [price]);
+  const defaultVariant = variants.find((variant) => variant.isDefault) ?? variants[0] ?? null;
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(defaultVariant?.id ?? null);
+  const selectedVariant = variants.find((variant) => variant.id === selectedVariantId) ?? null;
+  const selectedPrice = selectedVariant?.discountedPrice ?? selectedVariant?.regularPrice ?? Number(price);
+  const selectedStock = selectedVariant?.stock ?? stock;
+  const selectedAvailable = selectedStock > 0 && selectedPrice > 0;
+  const finalPrice = useMemo(() => formatProductCardPrice(Number(selectedPrice)), [selectedPrice]);
+
+  useEffect(() => {
+    if (!selectedVariantId || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("variant", selectedVariantId);
+    window.history.replaceState({}, "", url);
+  }, [selectedVariantId]);
 
   return (
     <>
       <section className="rounded-2xl border border-border bg-white px-4 py-4 shadow-[0_12px_28px_rgba(17,24,39,0.06)] sm:px-5 sm:py-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          {isAvailable ? (
+          {selectedAvailable && isAvailable ? (
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-bold text-text-muted">قیمت نهایی</p>
@@ -55,7 +77,7 @@ export function ProductPurchasePanel({
                   </span>
                 ) : null}
               </div>
-              {originalPrice && originalPrice > Number(price) ? (
+                {originalPrice && originalPrice > Number(selectedPrice) ? (
                 <del className="mt-2 block text-xs font-bold text-text-soft">
                   {formatProductCardPrice(Number(originalPrice))} <span className="mr-1 text-[10px]">ریال</span>
                 </del>
@@ -71,24 +93,42 @@ export function ProductPurchasePanel({
 
           <span
             className={`inline-flex items-center gap-2 text-xs font-extrabold ${
-              isAvailable ? "text-emerald-700" : "text-[#D92D20]"
+            selectedAvailable && isAvailable ? "text-emerald-700" : "text-[#D92D20]"
             }`}
           >
-            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${isAvailable ? "bg-emerald-600" : "bg-[#D92D20]"}`} />
-            {isAvailable ? `${stock.toLocaleString("fa-IR")} عدد موجود` : "ناموجود"}
+            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${selectedAvailable && isAvailable ? "bg-emerald-600" : "bg-[#D92D20]"}`} />
+            {selectedAvailable && isAvailable ? `${selectedStock.toLocaleString("fa-IR")} عدد موجود` : "ناموجود"}
           </span>
         </div>
 
+        {variants.length ? (
+          <div className="mt-4">
+            <p className="text-xs font-bold text-text-muted">انتخاب حجم / بسته‌بندی</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {variants.map((variant) => (
+                <button
+                  key={variant.id}
+                  type="button"
+                  onClick={() => { setSelectedVariantId(variant.id); setQuantity(1); }}
+                  className={`rounded-xl border px-3 py-2 text-xs font-extrabold transition ${selectedVariantId === variant.id ? "border-primary-accent-strong bg-amber-50 text-amber-900" : "border-border text-text-muted hover:border-primary-accent"}`}
+                >
+                  {variant.title} · {formatProductCardPrice(Number(variant.discountedPrice ?? variant.regularPrice ?? 0))} ریال
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <div className="mt-5 flex flex-col gap-3 min-[430px]:flex-row">
-          {isAvailable ? (
+          {selectedAvailable && isAvailable ? (
             <QuantitySelector
               className="min-[430px]:shrink-0"
-              max={Math.max(stock, 1)}
+              max={Math.max(selectedStock, 1)}
               onChange={setQuantity}
               value={quantity}
             />
           ) : null}
-          <AddToCartButton className="w-full" disabled={!isAvailable} productId={productId} quantity={quantity} size="lg" />
+          <AddToCartButton className="w-full" disabled={!isAvailable || !selectedAvailable} productId={productId} variantId={selectedVariantId} quantity={quantity} size="lg" />
         </div>
 
         <div className="mt-3 flex items-center gap-2">
@@ -126,10 +166,10 @@ export function ProductPurchasePanel({
 
       <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.65rem)] z-40 border-t border-border bg-white px-4 py-2.5 shadow-[0_-8px_24px_rgba(17,24,39,0.08)] lg:hidden">
         <div className="flex items-center gap-3">
-          {isAvailable ? (
+          {selectedAvailable && isAvailable ? (
             <div className="min-w-0 shrink-0">
               <p className="text-[11px] font-bold text-text-muted">قیمت</p>
-              {originalPrice && originalPrice > Number(price) ? (
+                {originalPrice && originalPrice > Number(selectedPrice) ? (
                 <del className="block text-[10px] font-bold text-text-soft">
                   {formatProductCardPrice(Number(originalPrice))} <span className="mr-1">ریال</span>
                 </del>
@@ -139,7 +179,7 @@ export function ProductPurchasePanel({
               </p>
             </div>
           ) : null}
-          <AddToCartButton className="w-full" disabled={!isAvailable} productId={productId} quantity={quantity} size="md" />
+          <AddToCartButton className="w-full" disabled={!isAvailable || !selectedAvailable} productId={productId} variantId={selectedVariantId} quantity={quantity} size="md" />
         </div>
       </div>
     </>

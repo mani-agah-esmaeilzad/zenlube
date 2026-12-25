@@ -23,6 +23,7 @@ import {
 } from "@/lib/seo";
 import { applyManagedPageMetadata } from "@/lib/managed-page";
 import { getSchemaPageConfig } from "@/lib/schema-config";
+import { sanitizeManagedHtml } from "@/lib/managed-page";
 
 type CarPageProps = {
   params: Promise<{ slug: string }>;
@@ -70,7 +71,7 @@ export default async function CarDetailPage({ params }: CarPageProps) {
     getSiblingCars(car.manufacturer, car.slug, 4),
     getRelatedBlogPostsForCar(car.manufacturer, car.model, 3),
   ]);
-  const title = `${car.manufacturer} ${car.model}${car.generation ? ` ${car.generation}` : ""}`;
+  const title = car.h1?.trim() || `${car.manufacturer} ${car.model}${car.generation ? ` ${car.generation}` : ""}`;
   const schemaConfig = await getSchemaPageConfig("VEHICLE", `/cars/${car.slug}`);
   const modelHub = MODEL_HUB_BY_VARIANT.get(car.slug);
   const years = car.yearFrom || car.yearTo ? `${car.yearFrom ?? "نامشخص"} تا ${car.yearTo ?? "نامشخص"}` : "نامشخص";
@@ -208,6 +209,8 @@ export default async function CarDetailPage({ params }: CarPageProps) {
         ) : null}
       </section>
 
+      {car.topContent ? <section className="rounded-2xl border border-border bg-surface p-5 text-sm leading-8 text-text-muted" dangerouslySetInnerHTML={{ __html: sanitizeManagedHtml(car.topContent) }} /> : null}
+
       <section className="space-y-5">
         <div className="border-b border-border pb-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -298,6 +301,8 @@ export default async function CarDetailPage({ params }: CarPageProps) {
           </div>
         </section>
       )}
+
+      {car.bottomContent ? <section className="rounded-2xl border border-border bg-surface p-5 text-sm leading-8 text-text-muted" dangerouslySetInnerHTML={{ __html: sanitizeManagedHtml(car.bottomContent) }} /> : null}
       <ManagedPageSections pageKey={`/cars/${car.slug}`} />
     </div>
   );

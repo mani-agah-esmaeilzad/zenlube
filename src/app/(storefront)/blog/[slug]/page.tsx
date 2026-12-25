@@ -11,6 +11,9 @@ import { buildArticleStructuredData, buildBreadcrumbStructuredData, buildPageMet
 import { getSchemaPageConfig } from "@/lib/schema-config";
 import { getEditorialGuideLinks } from "@/lib/blog-topic-clusters";
 import { applyManagedPageMetadata } from "@/lib/managed-page";
+import prisma from "@/lib/prisma";
+import { calculateReadingMinutes, extractArticleHeadings } from "@/lib/article-features";
+import { ArticleToc, AuthorBox, ReadingProgress } from "@/components/blog/article-features";
 
 type BlogPostPageProps = {
   params: Promise<{ slug: string }>;
@@ -60,9 +63,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         .map((product) => [product.brand.slug, product.brand] as const),
     ).values(),
   ).slice(0, 6);
+  const articleFeatures = await prisma.articleFeatureSetting.findUnique({ where: { id: "default" } });
+  const headings = extractArticleHeadings(post.content);
 
   return (
     <div className="container-zen py-5 sm:py-6 md:py-8">
+      {articleFeatures?.progressEnabled !== false ? <ReadingProgress /> : null}
       {schemaConfig.enabled ? <StructuredData data={buildArticleStructuredData(post)} /> : null}
       {schemaConfig.enabled && schemaConfig.settings.faq !== false && faqItems.length ? <StructuredData data={buildFaqStructuredData(faqItems)} /> : null}
       {schemaConfig.enabled && schemaConfig.settings.breadcrumb !== false ? <StructuredData data={buildBreadcrumbStructuredData([
@@ -104,6 +110,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           ) : null}
         </header>
 
+        {articleFeatures?.tocEnabled !== false && headings.length >= (articleFeatures?.tocMinHeadings ?? 2) ? <ArticleToc headings={headings.filter((heading) => (articleFeatures?.tocLevels ?? [2, 3]).includes(heading.level))} /> : null}
+
         {post.coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -115,8 +123,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         ) : null}
 
         <div className="border-t border-border pt-6 sm:pt-8">
-          <BlogArticle content={post.content} />
+          <BlogArticle content={post.content} products={post.relatedProducts} />
         </div>
+
+        {"author" in post ? <AuthorBox author={post.author} /> : null}
 
         {editorialGuideLinks.length ? (
           <section aria-labelledby="related-editorial-guides" className="border-y border-border py-5">

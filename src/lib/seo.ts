@@ -28,6 +28,7 @@ type ProductStructuredDataInput = {
   shippingWeightGrams?: number | null;
   shippingDetails?: Record<string, unknown> | null;
   returnPolicy?: Record<string, unknown> | null;
+  variants?: Array<{ id: string; title: string; sku?: string | null; price: number; inStock: boolean; url?: string }>;
 };
 
 type ProductPageMetadataInput = {
@@ -359,6 +360,22 @@ export function buildProductStructuredData(input: ProductStructuredDataInput) {
       name: input.brandName,
     },
   };
+
+  if (input.variants?.length) {
+    structuredData["@type"] = "ProductGroup";
+    structuredData.hasVariant = input.variants.map((variant) => ({
+      "@type": "Product",
+      name: `${input.name} - ${variant.title}`,
+      sku: variant.sku ?? undefined,
+      url: variant.url ?? `${productUrl}?variant=${encodeURIComponent(variant.id)}`,
+      offers: {
+        "@type": "Offer",
+        priceCurrency: "IRR",
+        price: Math.round(variant.price),
+        availability: variant.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      },
+    }));
+  }
 
   // Unavailable products have no visible price; do not advertise an old price to crawlers.
   if (input.inStock && Number.isFinite(input.price) && input.price > 0) {

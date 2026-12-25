@@ -110,6 +110,35 @@ enum BlogPostStatus {
   ARCHIVED
 }
 
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  HIDDEN
+}
+
+enum AttributeFieldType {
+  TEXT
+  NUMBER
+  SELECT
+  MULTI_SELECT
+  BOOLEAN
+  MEASUREMENT
+  JSON
+}
+
+enum RecommendationMode {
+  AUTOMATIC
+  MANUAL
+  COMBINED
+}
+
+enum PolicyScope {
+  GLOBAL
+  CATEGORY
+  PRODUCT
+}
+
 enum ManagedPageMediaType {
   VIDEO
   AUDIO
@@ -213,40 +242,64 @@ model VerificationToken {
 }
 
 model Category {
-  id               String                 @id @default(cuid())
-  name             String
-  slug             String                 @unique
-  description      String?
-  imageUrl         String?
-  imageAlt         String?
-  imageTitle       String?
-  seoTitle         String?
-  seoDescription   String?                @db.Text
-  h1               String?
-  topContent       String?                @db.Text
-  bottomContent    String?                @db.Text
-  canonicalUrl     String?
-  noIndex          Boolean                @default(false)
-  visibilityMode   CategoryVisibilityMode @default(AUTO)
-  showInNavigation Boolean                @default(true)
-  showInFooter     Boolean                @default(true)
-  showOnHomepage   Boolean                @default(true)
-  sortOrder        Int                    @default(0)
-  createdAt        DateTime               @default(now())
-  updatedAt        DateTime               @updatedAt
-  products         Product[]
+  id                String                 @id @default(cuid())
+  name              String
+  slug              String                 @unique
+  description       String?
+  imageUrl          String?
+  imageAlt          String?
+  imageTitle        String?
+  seoTitle          String?
+  seoDescription    String?                @db.Text
+  h1                String?
+  canonicalUrl      String?
+  noIndex           Boolean                @default(false)
+  topContent        String?                @db.Text
+  bottomContent     String?                @db.Text
+  visibilityMode    CategoryVisibilityMode @default(AUTO)
+  showInNavigation  Boolean                @default(true)
+  showInFooter      Boolean                @default(true)
+  showOnHomepage    Boolean                @default(true)
+  sortOrder         Int                    @default(0)
+  parentId          String?
+  guideTable        Json?
+  relatedArticleIds String[]               @default([])
+  sectionSettings   Json?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  products          Product[]
+  policies          StorePolicy[]
+  parent            Category?              @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children          Category[]             @relation("CategoryTree")
 }
 
 model Brand {
-  id          String    @id @default(cuid())
-  name        String    @unique
-  slug        String    @unique
-  description String?
-  imageUrl    String?
-  website     String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  products    Product[]
+  id                         String    @id @default(cuid())
+  name                       String    @unique
+  slug                       String    @unique
+  description                String?
+  imageUrl                   String?
+  imageAlt                   String?
+  imageTitle                 String?
+  nameEn                     String?
+  countryOfOrigin            String?
+  manufacturerInfo           String?   @db.Text
+  topContent                 String?   @db.Text
+  bottomContent              String?   @db.Text
+  representationCertificates Json?
+  certificateDescription     String?   @db.Text
+  relatedArticleIds          String[]  @default([])
+  faqItems                   Json?
+  seoTitle                   String?
+  seoDescription             String?   @db.Text
+  h1                         String?
+  canonicalUrl               String?
+  noIndex                    Boolean   @default(false)
+  sectionSettings            Json?
+  website                    String?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+  products                   Product[]
 }
 
 model Product {
@@ -284,6 +337,14 @@ model Product {
   shippingHeightCm           Int?
   shippingRestrictedCarriers String[]                @default([])
   shippingIsLiquid           Boolean                 @default(true)
+  informationSourceName      String?
+  informationSourceUrl       String?
+  informationSourceDocument  String?
+  manufacturerReference      String?
+  meaningfulContentUpdatedAt DateTime?
+  manuallyVerifiedAt         DateTime?
+  showSource                 Boolean                 @default(false)
+  contentSections            Json?
   createdAt                  DateTime                @default(now())
   updatedAt                  DateTime                @updatedAt
   category                   Category                @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -296,6 +357,125 @@ model Product {
   wishlistItems              WishlistItem[]
   recentViews                RecentlyViewedProduct[]
   promotion                  ProductPromotion?
+  variants                   ProductVariant[]
+  attributeValues            ProductAttributeValue[]
+  recommendationSources      ProductRecommendation[] @relation("RecommendationSource")
+  recommendationTargets      ProductRecommendation[] @relation("RecommendationTarget")
+  policyOverrides            StorePolicy[]           @relation("ProductPolicy")
+  mediaAssets                MediaAsset[]
+}
+
+model ProductVariant {
+  id              String                  @id @default(cuid())
+  productId       String
+  title           String
+  sku             String?                 @unique
+  barcode         String?
+  gtin            String?
+  mpn             String?
+  volumeLit       Decimal?                @db.Decimal(8, 3)
+  regularPrice    Decimal?                @db.Decimal(14, 2)
+  discountedPrice Decimal?                @db.Decimal(14, 2)
+  stock           Int                     @default(0)
+  weightGrams     Int?
+  imageUrls       String[]                @default([])
+  isActive        Boolean                 @default(true)
+  displayOrder    Int                     @default(0)
+  isDefault       Boolean                 @default(false)
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  product         Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  attributeValues ProductAttributeValue[]
+  redirects       VariantRedirect[]
+
+  @@index([productId, isActive, displayOrder])
+}
+
+model ProductAttributeDefinition {
+  id           String                   @id @default(cuid())
+  name         String
+  slug         String                   @unique
+  fieldType    AttributeFieldType
+  unit         String?
+  categoryIds  String[]                 @default([])
+  isRequired   Boolean                  @default(false)
+  isFilterable Boolean                  @default(false)
+  isComparable Boolean                  @default(false)
+  isVisible    Boolean                  @default(true)
+  displayOrder Int                      @default(0)
+  options      ProductAttributeOption[]
+  values       ProductAttributeValue[]
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
+}
+
+model ProductAttributeOption {
+  id           String                     @id @default(cuid())
+  definitionId String
+  label        String
+  normalized   String
+  displayOrder Int                        @default(0)
+  definition   ProductAttributeDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  values       ProductAttributeValue[]
+
+  @@unique([definitionId, normalized])
+}
+
+model ProductAttributeValue {
+  id           String                     @id @default(cuid())
+  definitionId String
+  productId    String?
+  variantId    String?
+  valueText    String?                    @db.Text
+  valueNumber  Decimal?                   @db.Decimal(14, 4)
+  valueBoolean Boolean?
+  valueJson    Json?
+  optionId     String?
+  definition   ProductAttributeDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  product      Product?                   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant      ProductVariant?            @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  option       ProductAttributeOption?    @relation(fields: [optionId], references: [id], onDelete: SetNull)
+
+  @@index([definitionId, productId, variantId])
+}
+
+model VariantRedirect {
+  id        String         @id @default(cuid())
+  variantId String
+  oldPath   String         @unique
+  createdAt DateTime       @default(now())
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+}
+
+model ProductRecommendationRule {
+  id           String             @id @default(cuid())
+  name         String
+  mode         RecommendationMode @default(AUTOMATIC)
+  conditions   Json
+  weight       Int                @default(1)
+  priority     Int                @default(0)
+  maxItems     Int                @default(6)
+  isActive     Boolean            @default(true)
+  sectionTitle String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model ProductRecommendation {
+  id        String  @id @default(cuid())
+  sourceId  String
+  targetId  String
+  ruleId    String?
+  reason    String? @db.Text
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+  source    Product @relation("RecommendationSource", fields: [sourceId], references: [id], onDelete: Cascade)
+  target    Product @relation("RecommendationTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceId, targetId])
+  @@index([sourceId, isActive, sortOrder])
 }
 
 model ProductPromotion {
@@ -332,6 +512,20 @@ model Car {
   viscosity        String?
   specification    String?
   imageUrl         String?
+  imageAlt         String?
+  imageTitle       String?
+  seoTitle         String?
+  seoDescription   String?              @db.Text
+  h1               String?
+  canonicalUrl     String?
+  noIndex          Boolean              @default(false)
+  topContent       String?              @db.Text
+  bottomContent    String?              @db.Text
+  technicalSource  String?
+  technicalSpecs   Json?
+  faqItems         Json?
+  customSchemaJson String?              @db.Text
+  previousSlugs    String[]             @default([])
   overviewDetails  String?              @db.Text
   engineDetails    String?              @db.Text
   gearboxDetails   String?              @db.Text
@@ -345,11 +539,19 @@ model Car {
 }
 
 model ProductCar {
-  id        String   @id @default(cuid())
-  productId String
-  carId     String
-  note      String?
-  createdAt DateTime @default(now())
+  id                String   @id @default(cuid())
+  productId         String
+  carId             String
+  note              String?
+  viscosityOverride String?
+  requirements      Json?
+  sourceName        String?
+  sourceUrl         String?
+  yearFrom          Int?
+  yearTo            Int?
+  engineCode        String?
+  isVerified        Boolean  @default(false)
+  createdAt         DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   car     Car     @relation(fields: [carId], references: [id], onDelete: Cascade)
@@ -375,15 +577,17 @@ model CarMaintenanceTask {
 }
 
 model ProductQuestion {
-  id         String         @id @default(cuid())
-  productId  String
-  authorName String
-  question   String
-  answer     String?
-  status     QuestionStatus @default(PENDING)
-  createdAt  DateTime       @default(now())
-  answeredAt DateTime?
-  product    Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id              String         @id @default(cuid())
+  productId       String
+  authorName      String
+  question        String
+  answer          String?
+  status          QuestionStatus @default(PENDING)
+  customerAnswers Json?
+  updatedAt       DateTime       @updatedAt
+  createdAt       DateTime       @default(now())
+  answeredAt      DateTime?
+  product         Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, question])
   @@index([productId, status])
@@ -436,14 +640,17 @@ model CartItem {
   id        String   @id @default(cuid())
   cartId    String
   productId String
+  variantId String?
   quantity  Int      @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cart    Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
 
   @@unique([cartId, productId])
+  @@unique([cartId, productId, variantId])
   @@index([updatedAt, cartId])
 }
 
@@ -546,30 +753,37 @@ model OrderFeedback {
 }
 
 model OrderItem {
-  id        String  @id @default(cuid())
+  id        String          @id @default(cuid())
   orderId   String
   productId String
+  variantId String?
   quantity  Int
-  price     Decimal @db.Decimal(14, 2)
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  price     Decimal         @db.Decimal(14, 2)
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
 }
 
 model ProductReview {
-  id                 String   @id @default(cuid())
+  id                 String           @id @default(cuid())
   productId          String
   userId             String?
   customerName       String
   title              String?
   rating             Int
   comment            String?
-  isVerifiedPurchase Boolean  @default(false)
-  createdAt          DateTime @default(now())
+  isVerifiedPurchase Boolean          @default(false)
+  status             ModerationStatus @default(PENDING)
+  adminResponse      String?          @db.Text
+  respondedAt        DateTime?
+  helpfulVotes       Int              @default(0)
+  updatedAt          DateTime         @updatedAt
+  createdAt          DateTime         @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
-  @@index([productId, createdAt])
+  @@index([productId, status, createdAt])
   @@index([userId, createdAt])
 }
 
@@ -833,6 +1047,10 @@ model BlogPost {
   sortOrder           Int            @default(0)
   categoryId          String?
   authorId            String?
+  authorBoxEnabled    Boolean        @default(true)
+  featureSettings     Json?
+  meaningfulUpdatedAt DateTime?
+  editorVersion       Int            @default(1)
   publishedAt         DateTime       @default(now())
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
@@ -932,6 +1150,63 @@ model GalleryImage {
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model MediaAsset {
+  id                  String   @id @default(cuid())
+  url                 String   @unique
+  originalUrl         String?
+  fileName            String
+  mimeType            String
+  sizeBytes           Int
+  width               Int?
+  height              Int?
+  alt                 String?
+  title               String?
+  optimizationStatus  String   @default("PENDING")
+  optimizationQuality Int?     @default(82)
+  variants            Json?
+  usageCount          Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  productId           String?
+  product             Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([mimeType, createdAt])
+  @@index([optimizationStatus])
+}
+
+model StorePolicy {
+  id         String      @id @default(cuid())
+  scope      PolicyScope @default(GLOBAL)
+  key        String
+  title      String
+  content    String      @db.Text
+  settings   Json?
+  categoryId String?
+  productId  String?
+  isVisible  Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  product    Product?    @relation("ProductPolicy", fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([scope, key, categoryId, productId])
+  @@index([scope, isVisible])
+}
+
+model ArticleFeatureSetting {
+  id                   String   @id @default("default")
+  isEnabled            Boolean  @default(true)
+  tocEnabled           Boolean  @default(true)
+  tocMinHeadings       Int      @default(2)
+  tocLevels            Int[]    @default([2, 3])
+  readingTimeEnabled   Boolean  @default(true)
+  readingSpeedWpm      Int      @default(220)
+  publishedDateVisible Boolean  @default(true)
+  updatedDateVisible   Boolean  @default(true)
+  progressEnabled      Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
 }
 
 model UserAddress {

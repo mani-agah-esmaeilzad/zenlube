@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: CategoryPageProps) {
 export default async function CategoryLandingPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
   const query = await searchParams;
-  const category = await prisma.category.findUnique({ where: { slug }, select: { id: true, name: true, slug: true, description: true, h1: true, topContent: true, bottomContent: true, imageUrl: true, imageAlt: true, noIndex: true, visibilityMode: true } });
+  const category = await prisma.category.findUnique({ where: { slug }, select: { id: true, name: true, slug: true, description: true, h1: true, topContent: true, bottomContent: true, imageUrl: true, imageAlt: true, noIndex: true, visibilityMode: true, guideTable: true, relatedArticleIds: true } });
   if (!category || category.visibilityMode === "HIDDEN") notFound();
   const { page } = getPaginationParams(query, { defaultPageSize: 12, maxPageSize: 12 });
   const result = await getAllProductsWithFilters({ category: slug, page, sort: "latest" });
@@ -47,10 +47,18 @@ export default async function CategoryLandingPage({ params, searchParams }: Cate
       <StorefrontPageIntro compact title={category.h1 || category.name} description={category.description || undefined} meta={`${result.pageInfo.total.toLocaleString("fa-IR")} محصول`} tone="plain" className="mb-5 mt-3" />
       {category.imageUrl ? <Image src={category.imageUrl} alt={category.imageAlt || category.name} title={category.name} width={1200} height={320} className="mb-6 max-h-56 w-full rounded-2xl object-cover" /> : null}
       {category.topContent ? <article className="managed-rich-content mb-6 rounded-2xl border border-border bg-surface p-5" dangerouslySetInnerHTML={{ __html: sanitizeManagedHtml(category.topContent) }} /> : null}
+      {Array.isArray(category.guideTable) && category.guideTable.length ? <GuideTable rows={category.guideTable} /> : null}
       {result.items.length ? <div className="grid grid-cols-1 gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{result.items.map((product, index) => <ProductCard key={product.id} product={product} priority={index === 0} />)}</div> : <p className="rounded-2xl border border-border bg-surface p-8 text-center text-sm text-text-muted">محصولی در این دسته ثبت نشده است.</p>}
       <Pagination pathname={`/categories/${encodeURIComponent(slug)}`} pageInfo={result.pageInfo} searchParams={{}} />
       {category.bottomContent ? <article className="managed-rich-content mt-8 rounded-2xl border border-border bg-surface p-5" dangerouslySetInnerHTML={{ __html: sanitizeManagedHtml(category.bottomContent) }} /> : null}
       <ManagedPageSections pageKey={`/categories/${slug}`} position="bottom" />
     </div>
   );
+}
+
+function GuideTable({ rows }: { rows: unknown[] }) {
+  const normalized = rows.filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object");
+  const columns = Array.from(new Set(normalized.flatMap((row) => Object.keys(row))));
+  if (!columns.length) return null;
+  return <section className="my-8 overflow-x-auto rounded-2xl border border-border bg-white"><table className="min-w-[620px] w-full text-sm"><thead><tr className="border-b bg-surface-secondary">{columns.map((column) => <th key={column} className="p-3 text-right font-black">{column}</th>)}</tr></thead><tbody>{normalized.map((row, index) => <tr key={index} className="border-b last:border-b-0">{columns.map((column) => <td key={column} className="p-3 text-text-muted">{String(row[column] ?? "")}</td>)}</tr>)}</tbody></table></section>;
 }

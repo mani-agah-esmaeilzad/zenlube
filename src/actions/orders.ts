@@ -346,16 +346,17 @@ export async function createCheckoutOrderAction(
 
       const freshCart = await tx.cart.findUnique({
         where: { id: validated.context.cart.id },
-        include: { items: { include: { product: { include: { promotion: true } } }, orderBy: { id: "asc" } } },
+        include: { items: { include: { variant: true, product: { include: { promotion: true } } }, orderBy: { id: "asc" } } },
       });
       if (!freshCart || !freshCart.items.length) throw new Error("سبد خرید شما خالی است.");
 
       const now = new Date();
       const pricedItems = freshCart.items.map((item) => {
-        if (!isStorefrontVisibleProduct(item.product) || item.product.stock < item.quantity) {
+        const stock = item.variant?.stock ?? item.product.stock;
+        if (!isStorefrontVisibleProduct(item.product) || stock < item.quantity) {
           throw new Error(`موجودی محصول «${item.product.name}» کافی نیست.`);
         }
-        const unitPrice = safeIntegerMoney(resolveProductPricing(item.product, now).effectivePrice);
+        const unitPrice = safeIntegerMoney(Number(item.variant?.discountedPrice ?? item.variant?.regularPrice ?? resolveProductPricing(item.product, now).effectivePrice));
         if (unitPrice <= 0) throw new Error(`قیمت محصول «${item.product.name}» هنوز نهایی نشده است.`);
         return { ...item, unitPrice };
       });
@@ -441,7 +442,7 @@ export async function createCheckoutOrderAction(
           notes: input.notes,
           items: {
             createMany: {
-              data: pricedItems.map((item) => ({ productId: item.productId, quantity: item.quantity, price: item.unitPrice })),
+              data: pricedItems.map((item) => ({ productId: item.productId, variantId: item.variantId ?? null, quantity: item.quantity, price: item.unitPrice })),
             },
           },
         },

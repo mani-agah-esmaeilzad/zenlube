@@ -20,16 +20,16 @@ export default async function CartPage() {
       <div className="container-zen space-y-6 py-5 sm:py-6 md:space-y-8 md:py-8">
         <StorefrontPageIntro
           compact
-          description="پس از ورود، کالاهای انتخاب‌شده و خلاصهٔ پرداخت در همین صفحه نمایش داده می‌شود."
+          description="کالاهایی که به سبد اضافه کنید و خلاصهٔ پرداخت در همین صفحه نمایش داده می‌شود."
           title="سبد خرید"
           tone="dark"
         />
         <div className="mx-auto w-full max-w-2xl">
           <EmptyState
-            actionHref="/sign-in"
-            actionLabel="ورود به حساب کاربری"
-            description="برای مشاهده و مدیریت سبد خرید، ابتدا وارد حساب کاربری خود شوید."
-            title="سبد خرید فقط برای کاربران واردشده در دسترس است"
+            actionHref="/products"
+            actionLabel="مشاهده محصولات"
+            description="برای خرید لازم نیست اول ثبت‌نام کنید؛ محصول را به سبد اضافه کنید و هنگام پرداخت اطلاعاتتان را وارد کنید."
+            title="سبد خرید شما خالی است"
           />
         </div>
       </div>
@@ -38,11 +38,11 @@ export default async function CartPage() {
 
   const cart = await prisma.cart.findUnique({
     where: { userId },
-    include: { items: { include: { product: { include: { brand: true, promotion: true } } } } },
+    include: { items: { include: { variant: true, product: { include: { brand: true, promotion: true } } } } },
   });
 
   const subtotal = cart?.items.reduce(
-    (sum, item) => sum + resolveProductPricing(item.product).effectivePrice * item.quantity,
+    (sum, item) => sum + Number(item.variant?.discountedPrice ?? item.variant?.regularPrice ?? resolveProductPricing(item.product).effectivePrice) * item.quantity,
     0,
   ) ?? 0;
 
@@ -62,7 +62,9 @@ export default async function CartPage() {
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
           <div className="divide-y divide-border border-t border-border bg-white">
             {cart.items.map((item) => {
-              const pricing = resolveProductPricing(item.product);
+              const pricing = item.variant
+                ? { effectivePrice: Number(item.variant.discountedPrice ?? item.variant.regularPrice ?? 0), basePrice: Number(item.variant.regularPrice ?? 0), hasDiscount: Number(item.variant.discountedPrice ?? 0) > 0 && Number(item.variant.discountedPrice) < Number(item.variant.regularPrice ?? 0) }
+                : resolveProductPricing(item.product);
               const imageUrl = safeImageSrc(item.product.imageUrl, LOCAL_IMAGE_PLACEHOLDERS.product);
               return (
               <article key={item.id} className="py-4 sm:py-5">
@@ -76,9 +78,10 @@ export default async function CartPage() {
                   <div className="min-w-0">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                       <div className="min-w-0">
-                        <Link className="inline-flex min-h-11 items-center text-base font-bold leading-7 text-text-strong hover:text-primary-accent-strong" href={`/products/${item.product.slug}`}>
+                    <Link className="inline-flex min-h-11 items-center text-base font-bold leading-7 text-text-strong hover:text-primary-accent-strong" href={`/products/${item.product.slug}${item.variantId ? `?variant=${encodeURIComponent(item.variantId)}` : ""}`}>
                           {item.product.name}
                         </Link>
+                    {item.variant?.title ? <p className="mt-1 text-xs font-bold text-text-muted">گزینه: {item.variant.title}</p> : null}
                         <p className="mt-1 text-xs font-medium text-text-muted">{item.product.brand.name}</p>
                         {pricing.hasDiscount ? (
                           <del className="mt-2 block text-[11px] font-bold text-text-soft">{formatPrice(pricing.basePrice)}</del>
@@ -87,7 +90,7 @@ export default async function CartPage() {
                       </div>
                       <div className="flex flex-col gap-3 sm:items-end">
                         <PriceBlock amount={pricing.effectivePrice * item.quantity} label="جمع این کالا" size="sm" />
-                        <CartItemControls productId={item.productId} quantity={item.quantity} />
+                        <CartItemControls productId={item.productId} variantId={item.variantId} quantity={item.quantity} />
                       </div>
                     </div>
                   </div>

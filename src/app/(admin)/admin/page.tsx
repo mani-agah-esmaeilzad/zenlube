@@ -52,6 +52,8 @@ import { AuthorsTab } from "@/components/admin/tabs/AuthorsTab";
 import { HomepageTab } from "@/components/admin/tabs/HomepageTab";
 import { NotFoundTab } from "@/components/admin/tabs/NotFoundTab";
 import { getProfitTabData } from "@/services/admin/profit";
+import { getPhase2TabData } from "@/services/admin/phase2";
+import { Phase2CatalogTab } from "@/components/admin/tabs/Phase2CatalogTab";
 
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
@@ -67,6 +69,12 @@ const tabs = [
     id: "products",
     label: "محصولات",
     description: "کاتالوگ، موجودی، قیمت‌گذاری و ارتباط محصولات با خودروها را مدیریت کنید.",
+    icon: BoxIcon,
+  },
+  {
+    id: "catalog-advanced",
+    label: "کاتالوگ پیشرفته",
+    description: "تنوع، مشخصات فنی، رسانه، نظرات، سیاست‌ها و روابط کاتالوگ را مدیریت کنید.",
     icon: BoxIcon,
   },
   {
@@ -342,6 +350,10 @@ async function renderActiveTab(
         stockStatus: typeof searchParams?.stockStatus === "string" ? searchParams.stockStatus : null,
       });
       return <ProductsTab data={data} />;
+    }
+    case "catalog-advanced": {
+      const data = await getPhase2TabData();
+      return <Phase2CatalogTab data={data} />;
     }
     case "offers": {
       const data = await getSpecialOffersTabData();

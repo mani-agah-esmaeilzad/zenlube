@@ -13,6 +13,7 @@ const publishedBlogWhere = {
 
 const blogPostInclude = {
   category: true,
+  author: true,
 } satisfies Prisma.BlogPostInclude;
 
 const relatedProductInclude = {

@@ -66,12 +66,13 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
 
   const { brand, categorySummaries, availableCount, unavailableCount } = brandLanding;
   const seo = getBrandSeoContent(brand.slug, brand.name);
+  const brandIntro = brand.description ?? seo.intro;
   const schemaConfig = await getSchemaPageConfig("BRAND", `/brands/${brand.slug}`);
   const { items, pageInfo } = productsResult;
   const structuredData = buildBrandPageStructuredData({
     brandName: brand.name,
     brandSlug: brand.slug,
-    description: seo.intro,
+    description: brandIntro,
     productCount: pageInfo.total,
   });
 
@@ -88,7 +89,7 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
             مشاهده در فروشگاه
           </Link>
         )}
-        description={seo.intro}
+        description={brandIntro}
         meta={`${pageInfo.total.toLocaleString("fa-IR")} محصول · ${availableCount.toLocaleString("fa-IR")} موجود`}
         title={`محصولات ${brand.name}`}
         tone="plain"
@@ -148,6 +149,10 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
         )}
         <Pagination pageInfo={pageInfo} pathname={`/brands/${brand.slug}`} searchParams={query} />
       </section>
+
+      {brand.topContent ? <section className="rounded-2xl border border-border bg-surface p-5 text-sm leading-8 text-text-muted" dangerouslySetInnerHTML={{ __html: brand.topContent }} /> : null}
+      {brand.manufacturerInfo || brand.countryOfOrigin || brand.website ? <section className="grid gap-3 border-y border-border py-5 text-sm text-text-muted md:grid-cols-3"><div><b className="block text-text-strong">کشور سازنده</b>{brand.countryOfOrigin ?? "ثبت نشده"}</div><div><b className="block text-text-strong">اطلاعات سازنده</b>{brand.manufacturerInfo ?? "ثبت نشده"}</div>{brand.website ? <a className="text-primary-accent-strong underline" href={brand.website} rel="nofollow noopener" target="_blank">وب‌سایت برند</a> : null}</section> : null}
+      {brand.bottomContent ? <section className="rounded-2xl border border-border bg-surface p-5 text-sm leading-8 text-text-muted" dangerouslySetInnerHTML={{ __html: brand.bottomContent }} /> : null}
 
       <section className="grid gap-6 border-t border-border pt-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">

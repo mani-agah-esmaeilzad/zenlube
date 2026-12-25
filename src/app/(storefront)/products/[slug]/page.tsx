@@ -34,6 +34,7 @@ import { cleanProductDescription } from "@/lib/product-description";
 import { getAppSession } from "@/lib/session";
 import { applyManagedPageMetadata, getManagedPage } from "@/lib/managed-page";
 import { storefrontVisibleCarWhere, storefrontVisibleProductWhere } from "@/lib/storefront-visibility";
+import { getApplicableStorePolicies } from "@/services/admin/phase2";
 
 type ProductPageProps = { params: Promise<{ slug: string }> };
 
@@ -62,11 +63,30 @@ const getProductPageData = cache(async (slug: string) => {
       brand: true,
       category: true,
       promotion: true,
+      variants: {
+        where: { isActive: true },
+        orderBy: [{ isDefault: "desc" }, { displayOrder: "asc" }],
+      },
+      recommendationSources: {
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+        include: {
+          target: {
+            include: {
+              brand: true,
+              category: true,
+              promotion: true,
+              carMappings: { where: { car: storefrontVisibleCarWhere() }, include: { car: true } },
+            },
+          },
+        },
+      },
       carMappings: {
         where: { car: storefrontVisibleCarWhere() },
         include: { car: true },
       },
       reviews: {
+        where: { status: "APPROVED" },
         include: {
           product: {
             select: {
@@ -99,6 +119,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   if (!product) notFound();
 
   const managedPage = await getManagedPage(`/products/${product.slug}`);
+  const storePolicies = await getApplicableStorePolicies({ categoryId: product.categoryId, productId: product.id });
 
   const wishlistItem = userId
     ? await prisma.wishlistItem.findUnique({
@@ -110,15 +131,15 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const isTorobCrawler = /torob/i.test(requestHeaders.get("user-agent") ?? "");
   // Torob's API already receives the canonical primary image. Its HTML crawler
   // must not mistake the five related-product cards for this product's gallery.
-  const relatedProducts = isTorobCrawler
+  const automaticRelatedProducts = isTorobCrawler
     ? []
     : await prisma.product.findMany({
         where: storefrontVisibleProductWhere({
           id: { not: product.id },
           OR: [
-            { categoryId: product.categoryId },
-            { brandId: product.brandId },
-            { tags: { hasSome: product.tags.slice(0, 4) } },
+            { categoryId: product.categoryId, ...(product.viscosity ? { viscosity: product.viscosity } : {}) },
+            ...(product.viscosity && product.oilType ? [{ viscosity: product.viscosity, oilType: product.oilType }] : []),
+            ...(product.tags.length ? [{ tags: { hasSome: product.tags.slice(0, 4) } }] : []),
           ],
         }),
         take: 5,
@@ -133,6 +154,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
         },
         orderBy: [{ isFeatured: "desc" }, { reviewCount: "desc" }, { updatedAt: "desc" }],
       });
+  const relatedProducts = isTorobCrawler
+    ? []
+    : product.recommendationSources.length
+      ? product.recommendationSources.map((row) => row.target)
+      : automaticRelatedProducts;
   const baseUrl = SITE_URL;
   const pricing = resolveProductPricing(product);
   const isAvailable = product.stock > 0 && pricing.effectivePrice > 0;
@@ -176,6 +202,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     shippingWeightGrams: product.shippingWeightGrams,
     shippingDetails: (schemaConfig.settings.shippingDetails as Record<string, unknown> | undefined) ?? null,
     returnPolicy: (schemaConfig.settings.returnPolicy as Record<string, unknown> | undefined) ?? null,
+    variants: product.variants.map((variant) => ({ id: variant.id, title: variant.title, sku: variant.sku, price: Number(variant.discountedPrice ?? variant.regularPrice ?? 0), inStock: variant.stock > 0 })),
   });
 
   const questionItems = (product.questions ?? []).map((question) => ({
@@ -277,6 +304,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
               productId={product.id}
               promotionLabel={pricing.promotionActive ? pricing.label : null}
               stock={product.stock}
+              variants={product.variants.map((variant) => ({
+                id: variant.id,
+                title: variant.title,
+                stock: variant.stock,
+                regularPrice: variant.regularPrice ? Number(variant.regularPrice) : null,
+                discountedPrice: variant.discountedPrice ? Number(variant.discountedPrice) : null,
+                isDefault: variant.isDefault,
+              }))}
               wishlistActive={Boolean(wishlistItem)}
             />
           </div>
@@ -292,6 +327,32 @@ export default async function ProductPage({ params }: ProductPageProps) {
           specRows={specRows}
         />
       </section>
+
+      {storePolicies.length ? (
+        <section className="mt-8 rounded-2xl border border-border bg-white p-5" aria-label="سیاست‌های ارسال و مرجوعی">
+          <h2 className="text-lg font-black text-text-strong">ارسال و مرجوعی</h2>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            {storePolicies.map((policy) => (
+              <article key={policy.id} className="rounded-xl bg-surface-secondary p-4">
+                <h3 className="text-sm font-extrabold text-text-strong">{policy.title}</h3>
+                <div className="mt-2 whitespace-pre-wrap text-xs leading-7 text-text-muted">{policy.content}</div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {product.showSource && (product.informationSourceName || product.informationSourceUrl || product.manufacturerReference || product.meaningfulContentUpdatedAt) ? (
+        <section className="mt-6 border-t border-border pt-5 text-xs text-text-muted">
+          <h2 className="text-sm font-black text-text-strong">منبع و تاریخ به‌روزرسانی اطلاعات</h2>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+            {product.informationSourceName ? <span>منبع: {product.informationSourceName}</span> : null}
+            {product.manufacturerReference ? <span>مرجع سازنده: {product.manufacturerReference}</span> : null}
+            {product.informationSourceUrl ? <a className="text-primary-accent-strong underline" href={product.informationSourceUrl} rel="nofollow noopener" target="_blank">مشاهده منبع</a> : null}
+            {product.meaningfulContentUpdatedAt ? <span>آخرین بروزرسانی: {new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" }).format(product.meaningfulContentUpdatedAt)}</span> : null}
+          </div>
+        </section>
+      ) : null}
 
       <section className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_.9fr]" id="product-reviews">
         <div className="min-w-0">

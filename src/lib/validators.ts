@@ -57,6 +57,20 @@ const categoryFields = {
   slug: slugSchema,
   description: optionalString,
   imageUrl: optionalImageUrl,
+  imageAlt: optionalString.pipe(z.string().max(220).optional()),
+  imageTitle: optionalString.pipe(z.string().max(220).optional()),
+  seoTitle: optionalString.pipe(z.string().max(220).optional()),
+  seoDescription: optionalString.pipe(z.string().max(3000).optional()),
+  h1: optionalString.pipe(z.string().max(220).optional()),
+  topContent: optionalString.pipe(z.string().max(50000).optional()),
+  bottomContent: optionalString.pipe(z.string().max(50000).optional()),
+  canonicalUrl: optionalString.pipe(z.string().max(500).optional()),
+  noIndex: z.boolean().optional(),
+  visibilityMode: z.enum(["AUTO", "ALWAYS", "HIDDEN"]).optional(),
+  showInNavigation: z.boolean().optional(),
+  showInFooter: z.boolean().optional(),
+  showOnHomepage: z.boolean().optional(),
+  sortOrder: optionalNumber.pipe(z.number().int().min(0).max(9999).optional()),
 };
 
 export const categorySchema = z.object(categoryFields);
@@ -363,6 +377,25 @@ function parseFaqItems(value: unknown) {
     .filter((item) => item.question && item.answer);
 }
 
+function parseManagedFaqItems(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) return [];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+      .map((item, index) => ({
+        question: typeof item.question === "string" ? item.question.trim() : "",
+        answer: typeof item.answer === "string" ? item.answer.trim() : "",
+        sortOrder: typeof item.sortOrder === "number" ? item.sortOrder : index,
+        isVisible: item.isVisible !== false,
+      }))
+      .filter((item) => item.question && item.answer);
+  } catch {
+    return [];
+  }
+}
+
 export const blogCategorySchema = z.object({
   id: z.string().cuid().optional(),
   title: z.string().trim().min(2, "عنوان دسته‌بندی الزامی است."),
@@ -381,6 +414,7 @@ export const blogPostSchema = z.object({
   coverImage: optionalImageUrl,
   tags: z.preprocess(splitTextList, z.array(z.string().min(1).max(40)).max(12, "حداکثر ۱۲ تگ وارد کنید.")).transform((items) => Array.from(new Set(items))),
   authorName: z.preprocess(emptyToUndefined, z.string().trim().min(2).max(80).optional()).transform((value) => value ?? "تیم تحریریه Oilbar"),
+  authorId: z.preprocess(emptyToUndefined, z.string().cuid().optional()),
   readMinutes: optionalNumber.pipe(z.number().int().min(1).max(90).optional()).transform((value) => value ?? 5),
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
   seoTitle: optionalString,
@@ -394,6 +428,152 @@ export const blogPostSchema = z.object({
   sortOrder: optionalNumber.pipe(z.number().int().min(0).max(999).optional()).transform((value) => value ?? 0),
   categoryId: z.preprocess(emptyToUndefined, z.string().cuid().optional()),
   publishedAt: z.preprocess(emptyToUndefined, z.coerce.date().optional()).transform((value) => value ?? new Date()),
+});
+
+export const managedPageSchema = z.object({
+  // Seeded existing routes use deterministic IDs from the migration; newly created rows still use Prisma cuid IDs.
+  id: z.string().trim().min(1).max(80).optional(),
+  pageKey: z.string().trim().min(1, "شناسه صفحه الزامی است.").max(220),
+  title: optionalString.pipe(z.string().max(220).optional()),
+  description: optionalString.pipe(z.string().max(3000).optional()),
+  h1: optionalString.pipe(z.string().max(220).optional()),
+  slug: optionalString.pipe(z.string().max(220).optional()),
+  shareImageUrl: optionalImageUrl,
+  shareImageAlt: optionalString.pipe(z.string().max(220).optional()),
+  shareImageTitle: optionalString.pipe(z.string().max(220).optional()),
+  canonicalUrl: optionalString.pipe(z.string().max(500).optional()),
+  customSchemaJson: z.preprocess(
+    emptyToUndefined,
+    z.string().max(100000).refine((value) => {
+      try {
+        const parsed = JSON.parse(value);
+        return parsed !== null && typeof parsed === "object";
+      } catch {
+        return false;
+      }
+    }, "JSON-LD نامعتبر است.").optional(),
+  ),
+  noIndex: z.boolean().optional(),
+  topContent: optionalString.pipe(z.string().max(50000).optional()),
+  bottomContent: optionalString.pipe(z.string().max(50000).optional()),
+  faqEnabled: z.boolean().optional(),
+  videoEnabled: z.boolean().optional(),
+  audioEnabled: z.boolean().optional(),
+  contentUpdatedAt: z.preprocess(emptyToUndefined, z.coerce.date().optional()),
+  faqItems: z.preprocess(parseManagedFaqItems, z.array(z.object({
+    question: z.string().min(2).max(500),
+    answer: z.string().min(2).max(10000),
+    sortOrder: z.number().int().min(0).max(999),
+    isVisible: z.boolean(),
+  })).max(100)),
+});
+
+export const managedPageMediaSchema = z.object({
+  id: z.string().cuid().optional(),
+  // Existing managed pages seeded from route hashes are valid page records even when their ID is not a Prisma cuid.
+  pageId: z.string().trim().min(1).max(80),
+  type: z.enum(["VIDEO", "AUDIO"]),
+  sourceUrl: optionalString.pipe(z.string().max(1000).optional()),
+  fileUrl: optionalString.pipe(z.string().max(1000).optional()),
+  coverUrl: optionalImageUrl,
+  coverAlt: optionalString.pipe(z.string().max(220).optional()),
+  coverTitle: optionalString.pipe(z.string().max(220).optional()),
+  title: z.string().trim().min(2, "عنوان رسانه الزامی است.").max(220),
+  description: optionalString.pipe(z.string().max(2000).optional()),
+  durationSeconds: optionalNumber.pipe(z.number().int().min(0).max(86400).optional()),
+  transcript: optionalString.pipe(z.string().max(50000).optional()),
+  sortOrder: optionalNumber.pipe(z.number().int().min(0).max(999).optional()).transform((value) => value ?? 0),
+  isVisible: z.boolean().optional(),
+}).superRefine((data, context) => {
+  if (!data.sourceUrl && !data.fileUrl) {
+    context.addIssue({ code: "custom", path: ["sourceUrl"], message: "لینک یا فایل رسانه را وارد کنید." });
+  }
+});
+
+export const siteSettingSchema = z.object({
+  key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,100}$/, "کلید تنظیمات نامعتبر است."),
+  value: z.string().max(200000, "حجم تنظیمات بیش از حد مجاز است."),
+});
+
+export const trackingIntegrationSchema = z.object({
+  id: z.string().cuid().optional(),
+  name: z.string().trim().min(2).max(120),
+  description: optionalString.pipe(z.string().max(500).optional()),
+  type: z.enum(["GA4", "GTM", "META_PIXEL", "SEARCH_CONSOLE", "CUSTOM_META", "CUSTOM_SCRIPT"]),
+  trackingId: optionalString.pipe(z.string().max(300).optional()),
+  code: optionalString.pipe(z.string().max(100000).optional()),
+  location: z.enum(["HEAD", "BODY_START", "BODY_END"]),
+  pageTarget: z.enum(["ALL", "HOME", "PRODUCTS", "PRODUCT", "CATEGORIES", "BRANDS", "BLOG", "CARS", "STATIC"]),
+  consentRequired: z.boolean().optional(),
+  consentCategory: z.enum(["analytics", "marketing", "functional"]).optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const schemaConfigSchema = z.object({
+  pageType: z.enum(["HOMEPAGE", "CATEGORY", "BRAND", "PRODUCT", "ARTICLE", "VEHICLE", "STATIC"]),
+  isEnabled: z.boolean(),
+  settings: z.string().max(50000).refine((value) => { try { JSON.parse(value); return true; } catch { return false; } }, "JSON تنظیمات اسکیما نامعتبر است."),
+  requiredFieldsHint: optionalString.pipe(z.string().max(2000).optional()),
+});
+
+export const seoPageOverrideSchema = z.object({
+  pageKey: z.string().trim().min(1).max(300),
+  pageType: z.enum(["HOMEPAGE", "CATEGORY", "BRAND", "PRODUCT", "ARTICLE", "VEHICLE", "STATIC"]),
+  inherit: z.boolean(),
+  isEnabled: z.boolean().optional(),
+  settings: z.string().max(50000).refine((value) => { try { JSON.parse(value); return true; } catch { return false; } }, "JSON تنظیمات اسکیما نامعتبر است.").optional(),
+  customJson: z.string().max(100000).refine((value) => { try { const parsed = JSON.parse(value); return Boolean(parsed && typeof parsed === "object"); } catch { return false; } }, "JSON-LD نامعتبر است.").optional(),
+});
+
+export const redirectManagementSchema = z.object({
+  id: z.string().cuid().optional(),
+  sourcePath: z.string().trim().regex(/^\/(?!\/)[^\s]*$/, "مسیر مبدا باید داخلی و با / شروع شود."),
+  destinationPath: z.string().trim().regex(/^\/(?!\/)[^\s]*$/, "مسیر مقصد باید داخلی و با / شروع شود."),
+  statusCode: z.enum(["301", "302"]).default("301"),
+  description: optionalString.pipe(z.string().max(500).optional()),
+  isActive: z.boolean().optional(),
+}).superRefine((data, ctx) => {
+  if (data.sourcePath === data.destinationPath) ctx.addIssue({ code: "custom", path: ["destinationPath"], message: "مبدا و مقصد یکسان هستند." });
+  if (["/admin", "/api", "/_next"].some((prefix) => data.sourcePath === prefix || data.sourcePath.startsWith(`${prefix}/`))) ctx.addIssue({ code: "custom", path: ["sourcePath"], message: "مسیرهای سیستمی قابل ریدایرکت نیستند." });
+});
+
+export const authorSchema = z.object({
+  id: z.string().cuid().optional(),
+  fullName: z.string().trim().min(2).max(120),
+  slug: slugSchema,
+  profilePhoto: optionalImageUrl,
+  photoAlt: optionalString.pipe(z.string().max(220).optional()),
+  photoTitle: optionalString.pipe(z.string().max(220).optional()),
+  shortBio: optionalString.pipe(z.string().max(500).optional()),
+  biography: optionalString.pipe(z.string().max(20000).optional()),
+  jobTitle: optionalString.pipe(z.string().max(120).optional()),
+  expertise: z.preprocess(splitTextList, z.array(z.string().max(80)).max(20)),
+  socialLinks: z.preprocess(emptyToUndefined, z.string().max(5000).refine((value) => { try { const parsed = JSON.parse(value); return parsed && typeof parsed === "object" && !Array.isArray(parsed); } catch { return false; } }, "شبکه‌های اجتماعی باید JSON معتبر باشند.").optional()),
+  website: optionalString.pipe(z.string().url().max(500).optional()),
+  seoTitle: optionalString.pipe(z.string().max(220).optional()),
+  metaDescription: optionalString.pipe(z.string().max(3000).optional()),
+  noIndex: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const homepageBlockSchema = z.object({
+  id: z.string().cuid().optional(),
+  type: z.enum(["HERO", "SLIDER", "BANNER", "CATEGORIES", "FEATURED_PRODUCTS", "BESTSELLERS", "NEW_PRODUCTS", "BRANDS", "VEHICLE_SEARCH", "ARTICLES", "FAQ", "VIDEO", "AUDIO", "SEO_TEXT"]),
+  title: optionalString.pipe(z.string().max(220).optional()),
+  description: optionalString.pipe(z.string().max(5000).optional()),
+  imageUrl: optionalImageUrl,
+  imageAlt: optionalString.pipe(z.string().max(220).optional()),
+  imageTitle: optionalString.pipe(z.string().max(220).optional()),
+  buttonLabel: optionalString.pipe(z.string().max(120).optional()),
+  buttonHref: optionalString.pipe(z.string().regex(/^\//, "لینک باید داخلی و با / شروع شود.").max(500).optional()),
+  selectionMode: z.enum(["MANUAL", "AUTOMATIC"]).optional(),
+  displayLimit: optionalNumber.pipe(z.number().int().min(1).max(50).optional()),
+  settings: z.preprocess(emptyToUndefined, z.string().max(50000).refine((value) => { try { JSON.parse(value); return true; } catch { return false; } }, "تنظیمات JSON نامعتبر است.").optional()),
+  sortOrder: optionalNumber.pipe(z.number().int().min(0).max(9999).optional()).transform((value) => value ?? 0),
+  isActive: z.boolean().optional(),
+  desktopVisible: z.boolean().optional(),
+  mobileVisible: z.boolean().optional(),
+  status: z.enum(["DRAFT", "PUBLISHED"]).optional(),
 });
 
 export const returnRequestSchema = z.object({

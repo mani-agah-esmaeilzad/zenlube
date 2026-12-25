@@ -4,6 +4,20 @@ export type AdminCategory = {
   slug: string;
   description?: string | null;
   imageUrl?: string | null;
+  imageAlt?: string | null;
+  imageTitle?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  h1?: string | null;
+  topContent?: string | null;
+  bottomContent?: string | null;
+  canonicalUrl?: string | null;
+  noIndex?: boolean;
+  visibilityMode?: "AUTO" | "ALWAYS" | "HIDDEN";
+  showInNavigation?: boolean;
+  showInFooter?: boolean;
+  showOnHomepage?: boolean;
+  sortOrder?: number;
   productCount: number;
   createdAt: Date;
 };
@@ -203,6 +217,7 @@ export type AdminQuestion = {
   answer?: string | null;
   status: "PENDING" | "ANSWERED" | "ARCHIVED";
   authorName: string;
+  authorId?: string | null;
   createdAt: Date;
   answeredAt?: Date | null;
 };
@@ -483,6 +498,7 @@ export type AdminBlogPost = {
   coverImage?: string | null;
   tags: string[];
   authorName: string;
+  authorId?: string | null;
   readMinutes: number;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   seoTitle?: string | null;
@@ -533,6 +549,7 @@ export type AdminGalleryImage = {
 export type ContentTabData = {
   banners: AdminMarketingBanner[];
   posts: AdminBlogPost[];
+  authors: Array<{ id: string; fullName: string; isActive: boolean }>;
   blogCategories: AdminBlogCategory[];
   contentProductOptions: AdminContentProductOption[];
   galleryImages: AdminGalleryImage[];
@@ -559,6 +576,71 @@ export type ContentTabData = {
     createdAt: Date;
   }>;
 };
+
+export type AdminManagedPageFaq = {
+  id: string;
+  question: string;
+  answer: string;
+  sortOrder: number;
+  isVisible: boolean;
+};
+
+export type AdminManagedPageMedia = {
+  id: string;
+  type: "VIDEO" | "AUDIO";
+  sourceUrl?: string | null;
+  fileUrl?: string | null;
+  coverUrl?: string | null;
+  coverAlt?: string | null;
+  coverTitle?: string | null;
+  title: string;
+  description?: string | null;
+  durationSeconds?: number | null;
+  transcript?: string | null;
+  sortOrder: number;
+  isVisible: boolean;
+};
+
+export type AdminManagedPage = {
+  id: string;
+  pageKey: string;
+  title?: string | null;
+  description?: string | null;
+  h1?: string | null;
+  slug?: string | null;
+  shareImageUrl?: string | null;
+  shareImageAlt?: string | null;
+  shareImageTitle?: string | null;
+  canonicalUrl?: string | null;
+  customSchemaJson?: string | null;
+  noIndex: boolean;
+  topContent?: string | null;
+  bottomContent?: string | null;
+  faqEnabled: boolean;
+  videoEnabled: boolean;
+  audioEnabled: boolean;
+  contentUpdatedAt: Date;
+  updatedAt: Date;
+  faqs: AdminManagedPageFaq[];
+  media: AdminManagedPageMedia[];
+};
+
+export type PagesTabData = {
+  pages: AdminManagedPage[];
+};
+
+export type SeoTabData = {
+  settings: Array<{ key: string; value: string; group: string; updatedAt: Date }>;
+  settingVersions: Array<{ id: string; settingKey: string; value: string; createdAt: Date }>;
+  redirects: Array<{ id: string; sourcePath: string; destinationPath: string; statusCode: number; isActive: boolean; description?: string | null; hitCount: number; lastAccessedAt: Date | null; updatedAt: Date }>;
+  schemaConfigs: Array<{ id: string; pageType: string; isEnabled: boolean; settings: unknown; requiredFieldsHint?: string | null; updatedAt: Date }>;
+  schemaOverrides: Array<{ id: string; pageKey: string; pageType: string; inherit: boolean; isEnabled?: boolean | null; settings: unknown; customJson?: string | null; updatedAt: Date }>;
+  trackingIntegrations: Array<{ id: string; name: string; description?: string | null; type: string; trackingId?: string | null; code?: string | null; location: string; pageTarget: string; consentRequired: boolean; consentCategory: string; isActive: boolean; updatedAt: Date }>;
+  sitemapStats: { included: number; excluded: number; reasons: Record<string, number>; previewUrls: string[]; health: { hasHomepage: boolean; hasProducts: boolean; hasCategories: boolean; hasValidUrls: boolean }; lastRegeneratedAt?: string | null };
+};
+
+export type AuthorsTabData = { authors: Array<{ id: string; fullName: string; slug: string; profilePhoto?: string | null; photoAlt?: string | null; photoTitle?: string | null; shortBio?: string | null; biography?: string | null; jobTitle?: string | null; expertise: string[]; socialLinks?: unknown; website?: string | null; seoTitle?: string | null; metaDescription?: string | null; noIndex: boolean; isActive: boolean; articleCount: number; updatedAt: Date }> };
+export type HomepageTabData = { blocks: Array<{ id: string; type: string; title?: string | null; description?: string | null; imageUrl?: string | null; imageAlt?: string | null; imageTitle?: string | null; settings: unknown; buttonLabel?: string | null; buttonHref?: string | null; selectionMode: string; displayLimit: number; sortOrder: number; isActive: boolean; desktopVisible: boolean; mobileVisible: boolean; status: string; updatedAt: Date }>; revisions: Array<{ id: string; blockId: string; createdAt: Date }> };
 
 export type AdminPromotionKind = "SALE" | "OCTANE" | "RACING_FUEL";
 

@@ -110,6 +110,44 @@ enum BlogPostStatus {
   ARCHIVED
 }
 
+enum ManagedPageMediaType {
+  VIDEO
+  AUDIO
+}
+
+enum CategoryVisibilityMode {
+  AUTO
+  ALWAYS
+  HIDDEN
+}
+
+enum HomepageBlockType {
+  HERO
+  SLIDER
+  BANNER
+  CATEGORIES
+  FEATURED_PRODUCTS
+  BESTSELLERS
+  NEW_PRODUCTS
+  BRANDS
+  VEHICLE_SEARCH
+  ARTICLES
+  FAQ
+  VIDEO
+  AUDIO
+  SEO_TEXT
+}
+
+enum SchemaPageType {
+  HOMEPAGE
+  CATEGORY
+  BRAND
+  PRODUCT
+  ARTICLE
+  VEHICLE
+  STATIC
+}
+
 enum FeedbackRequestStatus {
   PENDING
   SENT
@@ -175,14 +213,28 @@ model VerificationToken {
 }
 
 model Category {
-  id          String    @id @default(cuid())
-  name        String
-  slug        String    @unique
-  description String?
-  imageUrl    String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  products    Product[]
+  id               String                 @id @default(cuid())
+  name             String
+  slug             String                 @unique
+  description      String?
+  imageUrl         String?
+  imageAlt         String?
+  imageTitle       String?
+  seoTitle         String?
+  seoDescription   String?                @db.Text
+  h1               String?
+  topContent       String?                @db.Text
+  bottomContent    String?                @db.Text
+  canonicalUrl     String?
+  noIndex          Boolean                @default(false)
+  visibilityMode   CategoryVisibilityMode @default(AUTO)
+  showInNavigation Boolean                @default(true)
+  showInFooter     Boolean                @default(true)
+  showOnHomepage   Boolean                @default(true)
+  sortOrder        Int                    @default(0)
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  products         Product[]
 }
 
 model Brand {
@@ -625,32 +677,235 @@ model MarketingBanner {
   updatedAt DateTime @updatedAt
 }
 
+model SiteSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String   @db.Text
+  group       String   @default("general")
+  description String?
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([group, updatedAt])
+}
+
+model SiteSettingVersion {
+  id         String   @id @default(cuid())
+  settingKey String
+  value      String   @db.Text
+  editorId   String?
+  createdAt  DateTime @default(now())
+
+  @@index([settingKey, createdAt])
+}
+
+model TrackingIntegration {
+  id              String   @id @default(cuid())
+  name            String
+  description     String?
+  type            String
+  trackingId      String?
+  code            String?  @db.Text
+  location        String   @default("HEAD")
+  pageTarget      String   @default("ALL")
+  consentRequired Boolean  @default(true)
+  consentCategory String   @default("analytics")
+  isActive        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([isActive, location, pageTarget])
+}
+
+model SeoSchemaConfig {
+  id                 String         @id @default(cuid())
+  pageType           SchemaPageType @unique
+  isEnabled          Boolean        @default(true)
+  settings           Json?
+  requiredFieldsHint String?        @db.Text
+  updatedAt          DateTime       @updatedAt
+  createdAt          DateTime       @default(now())
+}
+
+model SeoPageOverride {
+  id         String         @id @default(cuid())
+  pageKey    String         @unique
+  pageType   SchemaPageType
+  inherit    Boolean        @default(true)
+  isEnabled  Boolean?
+  settings   Json?
+  customJson String?        @db.Text
+  updatedAt  DateTime       @updatedAt
+  createdAt  DateTime       @default(now())
+
+  @@index([pageType, inherit])
+}
+
+model SeoRedirect {
+  id              String    @id @default(cuid())
+  sourcePath      String    @unique
+  destinationPath String
+  statusCode      Int       @default(301)
+  isActive        Boolean   @default(true)
+  description     String?
+  hitCount        Int       @default(0)
+  lastAccessedAt  DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([isActive, sourcePath])
+}
+
+model Author {
+  id              String     @id @default(cuid())
+  fullName        String
+  slug            String     @unique
+  profilePhoto    String?
+  photoAlt        String?
+  photoTitle      String?
+  shortBio        String?
+  biography       String?    @db.Text
+  jobTitle        String?
+  expertise       String[]   @default([])
+  socialLinks     Json?
+  website         String?
+  seoTitle        String?
+  metaDescription String?
+  noIndex         Boolean    @default(false)
+  isActive        Boolean    @default(true)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  posts           BlogPost[]
+}
+
+model HomepageBlock {
+  id             String            @id @default(cuid())
+  type           HomepageBlockType
+  title          String?
+  description    String?           @db.Text
+  imageUrl       String?
+  imageAlt       String?
+  imageTitle     String?
+  settings       Json?
+  buttonLabel    String?
+  buttonHref     String?
+  selectionMode  String            @default("MANUAL")
+  displayLimit   Int               @default(8)
+  publishedAt    DateTime?
+  sortOrder      Int               @default(0)
+  isActive       Boolean           @default(true)
+  desktopVisible Boolean           @default(true)
+  mobileVisible  Boolean           @default(true)
+  status         String            @default("PUBLISHED")
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([isActive, sortOrder])
+}
+
+model HomepageBlockRevision {
+  id        String   @id @default(cuid())
+  blockId   String
+  snapshot  Json
+  createdAt DateTime @default(now())
+  editorId  String?
+
+  @@index([blockId, createdAt])
+}
+
 model BlogPost {
-  id                  String          @id @default(cuid())
+  id                  String         @id @default(cuid())
   title               String
-  slug                String          @unique
+  slug                String         @unique
   excerpt             String
-  content             String          @db.Text
+  content             String         @db.Text
   coverImage          String?
-  tags                String[]        @default([])
-  authorName          String          @default("تیم تحریریه Oilbar")
-  readMinutes         Int             @default(5)
-  status              BlogPostStatus  @default(PUBLISHED)
+  tags                String[]       @default([])
+  authorName          String         @default("تیم تحریریه Oilbar")
+  readMinutes         Int            @default(5)
+  status              BlogPostStatus @default(PUBLISHED)
   seoTitle            String?
   seoDescription      String?
   faqItems            Json?
-  relatedProductSlugs String[]        @default([])
-  isFeatured          Boolean         @default(false)
-  sortOrder           Int             @default(0)
+  relatedProductSlugs String[]       @default([])
+  isFeatured          Boolean        @default(false)
+  sortOrder           Int            @default(0)
   categoryId          String?
-  publishedAt         DateTime        @default(now())
-  createdAt           DateTime        @default(now())
-  updatedAt           DateTime        @updatedAt
-  category            BlogCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  authorId            String?
+  publishedAt         DateTime       @default(now())
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  category            BlogCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author              Author?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([status, publishedAt])
   @@index([categoryId, status, publishedAt])
   @@index([isFeatured, status, sortOrder])
+}
+
+model ManagedPage {
+  id               String             @id @default(cuid())
+  pageKey          String             @unique
+  title            String?
+  description      String?            @db.Text
+  h1               String?
+  slug             String?
+  shareImageUrl    String?
+  shareImageAlt    String?
+  shareImageTitle  String?
+  canonicalUrl     String?
+  customSchemaJson String?            @db.Text
+  noIndex          Boolean            @default(false)
+  topContent       String?            @db.Text
+  bottomContent    String?            @db.Text
+  faqEnabled       Boolean            @default(true)
+  videoEnabled     Boolean            @default(true)
+  audioEnabled     Boolean            @default(true)
+  contentUpdatedAt DateTime           @default(now())
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  faqs             ManagedPageFaq[]
+  media            ManagedPageMedia[]
+
+  @@index([noIndex])
+  @@index([updatedAt])
+}
+
+model ManagedPageFaq {
+  id        String      @id @default(cuid())
+  pageId    String
+  question  String
+  answer    String      @db.Text
+  sortOrder Int         @default(0)
+  isVisible Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  page      ManagedPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, sortOrder])
+}
+
+model ManagedPageMedia {
+  id              String               @id @default(cuid())
+  pageId          String
+  type            ManagedPageMediaType
+  sourceUrl       String?
+  fileUrl         String?
+  coverUrl        String?
+  coverAlt        String?
+  coverTitle      String?
+  title           String
+  description     String?              @db.Text
+  durationSeconds Int?
+  transcript      String?              @db.Text
+  sortOrder       Int                  @default(0)
+  isVisible       Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  page            ManagedPage          @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId, type, sortOrder])
 }
 
 model BlogCategory {

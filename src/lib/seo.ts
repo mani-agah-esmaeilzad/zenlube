@@ -25,6 +25,9 @@ type ProductStructuredDataInput = {
   sku?: string | null;
   slug: string;
   specifications?: Array<{ label: string; value: string }>;
+  shippingWeightGrams?: number | null;
+  shippingDetails?: Record<string, unknown> | null;
+  returnPolicy?: Record<string, unknown> | null;
 };
 
 type ProductPageMetadataInput = {
@@ -118,24 +121,43 @@ export function buildCollectionMetadata(input: {
   });
 }
 
-export function buildStoreStructuredData() {
+export function buildStoreStructuredData(info: {
+  nameFa?: string;
+  nameEn?: string;
+  description?: string;
+  logo?: string;
+  phone?: string;
+  supportPhone?: string;
+  email?: string;
+  province?: string;
+  city?: string;
+  address?: string;
+  postalCode?: string;
+  latitude?: number;
+  longitude?: number;
+  mapsUrl?: string;
+} = {}) {
   return {
     "@context": "https://schema.org",
     "@type": "AutoPartsStore",
     "@id": `${SITE_URL}/#organization`,
-    name: "Oilbar",
-    alternateName: "اویل‌بار",
+    name: info.nameEn || "Oilbar",
+    alternateName: info.nameFa || "اویل‌بار",
     url: SITE_URL,
-    logo: `${SITE_URL}/oilbar-logo-optimized.webp`,
-    telephone: "+989190810910",
-    email: "support@oilbar.ir",
+    ...(info.logo ? { logo: safeAbsoluteImageUrl(info.logo, SITE_URL) } : { logo: `${SITE_URL}/oilbar-logo-optimized.webp` }),
+    ...(info.description ? { description: info.description } : {}),
+    ...(info.phone || info.supportPhone ? { telephone: info.phone || info.supportPhone } : { telephone: "+989190810910" }),
+    ...(info.email ? { email: info.email } : { email: "support@oilbar.ir" }),
     address: {
       "@type": "PostalAddress",
       addressCountry: "IR",
-      addressRegion: "البرز",
-      addressLocality: "کرج",
-      streetAddress: "عظیمیه، پاسداران غربی، بین نیک‌نژادی و غلامی، اتوسرویس مانی",
+      addressRegion: info.province || "البرز",
+      addressLocality: info.city || "کرج",
+      streetAddress: info.address || "عظیمیه، پاسداران غربی، بین نیک‌نژادی و غلامی، اتوسرویس مانی",
+      ...(info.postalCode ? { postalCode: info.postalCode } : {}),
     },
+    ...(info.latitude && info.longitude ? { geo: { "@type": "GeoCoordinates", latitude: info.latitude, longitude: info.longitude } } : {}),
+    ...(info.mapsUrl ? { hasMap: info.mapsUrl } : {}),
   };
 }
 
@@ -351,6 +373,8 @@ export function buildProductStructuredData(input: ProductStructuredDataInput) {
         "@type": "Organization",
         name: "Oilbar",
       },
+      ...(input.shippingDetails ? { shippingDetails: { "@type": "OfferShippingDetails", ...input.shippingDetails } } : {}),
+      ...(input.returnPolicy ? { hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", ...input.returnPolicy } } : {}),
     };
   }
 
@@ -365,6 +389,10 @@ export function buildProductStructuredData(input: ProductStructuredDataInput) {
 
   if (input.sku) {
     structuredData.sku = input.sku;
+  }
+
+  if (input.shippingWeightGrams && input.shippingWeightGrams > 0) {
+    structuredData.weight = { "@type": "QuantitativeValue", value: input.shippingWeightGrams, unitCode: "GRM" };
   }
 
   if (input.categoryName) {

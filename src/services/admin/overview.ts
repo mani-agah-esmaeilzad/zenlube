@@ -25,8 +25,13 @@ import type {
   UsersTabData,
   ReportsTabData,
   ContentTabData,
+  PagesTabData,
+  SeoTabData,
+  AuthorsTabData,
+  HomepageTabData,
   SpecialOffersTabData,
 } from "./types";
+import { buildSitemapData } from "@/lib/sitemap-data";
 
 const LOW_STOCK_THRESHOLD = 10;
 
@@ -462,7 +467,7 @@ export async function getReportsTabData(): Promise<ReportsTabData> {
 }
 
 export async function getContentTabData(): Promise<ContentTabData> {
-  const [banners, posts, blogCategories, contentProductOptions, galleryImages, coupons, smsLogs] = await Promise.all([
+  const [banners, posts, blogCategories, contentProductOptions, galleryImages, coupons, smsLogs, authors] = await Promise.all([
     prisma.marketingBanner.findMany({ orderBy: [{ position: "asc" }, { updatedAt: "desc" }] }),
     prisma.blogPost.findMany({
       orderBy: [{ status: "asc" }, { publishedAt: "desc" }],
@@ -485,6 +490,7 @@ export async function getContentTabData(): Promise<ContentTabData> {
     prisma.galleryImage.findMany({ orderBy: [{ orderIndex: "asc" }, { updatedAt: "desc" }] }),
     prisma.coupon.findMany({ orderBy: [{ isActive: "desc" }, { createdAt: "desc" }] }),
     prisma.smsLog.findMany({ orderBy: { createdAt: "desc" }, take: 12 }),
+    prisma.author.findMany({ where: { isActive: true }, select: { id: true, fullName: true, isActive: true }, orderBy: { fullName: "asc" } }),
   ]);
 
   return {
@@ -508,6 +514,7 @@ export async function getContentTabData(): Promise<ContentTabData> {
       coverImage: post.coverImage,
       tags: post.tags,
       authorName: post.authorName,
+      authorId: post.authorId,
       readMinutes: post.readMinutes,
       status: post.status,
       seoTitle: post.seoTitle,
@@ -525,6 +532,7 @@ export async function getContentTabData(): Promise<ContentTabData> {
       publishedAt: post.publishedAt,
       updatedAt: post.updatedAt,
     })),
+    authors,
     blogCategories: blogCategories.map((category) => ({
       id: category.id,
       title: category.title,
@@ -574,6 +582,112 @@ export async function getContentTabData(): Promise<ContentTabData> {
       createdAt: log.createdAt,
     })),
   };
+}
+
+export async function getPagesTabData(): Promise<PagesTabData> {
+  const pages = await prisma.managedPage.findMany({
+    orderBy: [{ pageKey: "asc" }],
+    include: {
+      faqs: { orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }] },
+      media: { orderBy: [{ type: "asc" }, { sortOrder: "asc" }, { updatedAt: "desc" }] },
+    },
+  });
+
+  return {
+    pages: pages.map((page) => ({
+      id: page.id,
+      pageKey: page.pageKey,
+      title: page.title,
+      description: page.description,
+      h1: page.h1,
+      slug: page.slug,
+      shareImageUrl: page.shareImageUrl,
+      shareImageAlt: page.shareImageAlt,
+      shareImageTitle: page.shareImageTitle,
+      canonicalUrl: page.canonicalUrl,
+      customSchemaJson: page.customSchemaJson,
+      noIndex: page.noIndex,
+      topContent: page.topContent,
+      bottomContent: page.bottomContent,
+      faqEnabled: page.faqEnabled,
+      videoEnabled: page.videoEnabled,
+      audioEnabled: page.audioEnabled,
+      contentUpdatedAt: page.contentUpdatedAt,
+      updatedAt: page.updatedAt,
+      faqs: page.faqs.map((faq) => ({
+        id: faq.id,
+        question: faq.question,
+        answer: faq.answer,
+        sortOrder: faq.sortOrder,
+        isVisible: faq.isVisible,
+      })),
+      media: page.media.map((media) => ({
+        id: media.id,
+        type: media.type,
+        sourceUrl: media.sourceUrl,
+        fileUrl: media.fileUrl,
+        coverUrl: media.coverUrl,
+        coverAlt: media.coverAlt,
+        coverTitle: media.coverTitle,
+        title: media.title,
+        description: media.description,
+        durationSeconds: media.durationSeconds,
+        transcript: media.transcript,
+        sortOrder: media.sortOrder,
+        isVisible: media.isVisible,
+      })),
+    })),
+  };
+}
+
+export async function getSeoTabData(): Promise<SeoTabData> {
+  const [settings, redirects, settingVersions, schemaConfigs, schemaOverrides, trackingIntegrations, sitemapResult] = await Promise.all([
+    prisma.siteSetting.findMany({ where: { group: { in: ["seo", "store", "tracking"] } }, orderBy: [{ group: "asc" }, { key: "asc" }] }),
+    prisma.seoRedirect.findMany({ orderBy: { updatedAt: "desc" }, take: 500 }),
+    prisma.siteSettingVersion.findMany({ orderBy: { createdAt: "desc" }, take: 80 }),
+    prisma.seoSchemaConfig.findMany({ orderBy: { pageType: "asc" } }),
+    prisma.seoPageOverride.findMany({ orderBy: { updatedAt: "desc" }, take: 200 }),
+    prisma.trackingIntegration.findMany({ orderBy: { updatedAt: "desc" } }),
+    buildSitemapData(),
+  ]);
+  const regenerated = settings.find((item) => item.key === "seo.sitemap.regeneratedAt")?.value || null;
+  return {
+    settings: settings.map((item) => ({ key: item.key, value: item.value, group: item.group, updatedAt: item.updatedAt })),
+    settingVersions: settingVersions.map((item) => ({ id: item.id, settingKey: item.settingKey, value: item.value, createdAt: item.createdAt })),
+    redirects: redirects.map((item) => ({ id: item.id, sourcePath: item.sourcePath, destinationPath: item.destinationPath, statusCode: item.statusCode, isActive: item.isActive, description: item.description, hitCount: item.hitCount, lastAccessedAt: item.lastAccessedAt, updatedAt: item.updatedAt })),
+    schemaConfigs: schemaConfigs.map((item) => ({ id: item.id, pageType: item.pageType, isEnabled: item.isEnabled, settings: item.settings, requiredFieldsHint: item.requiredFieldsHint, updatedAt: item.updatedAt })),
+    schemaOverrides: schemaOverrides.map((item) => ({ id: item.id, pageKey: item.pageKey, pageType: item.pageType, inherit: item.inherit, isEnabled: item.isEnabled, settings: item.settings, customJson: item.customJson, updatedAt: item.updatedAt })),
+    trackingIntegrations: trackingIntegrations.map((item) => ({ id: item.id, name: item.name, description: item.description, type: item.type, trackingId: item.trackingId, code: item.code, location: item.location, pageTarget: item.pageTarget, consentRequired: item.consentRequired, consentCategory: item.consentCategory, isActive: item.isActive, updatedAt: item.updatedAt })),
+    sitemapStats: {
+      ...sitemapResult.stats,
+      previewUrls: sitemapResult.entries.slice(0, 50).map((entry) => entry.url),
+      health: {
+        hasHomepage: sitemapResult.entries.some((entry) => entry.url === "https://www.oilbar.ir"),
+        hasProducts: sitemapResult.entries.some((entry) => entry.url === "https://www.oilbar.ir/products"),
+        hasCategories: sitemapResult.entries.some((entry) => entry.url === "https://www.oilbar.ir/categories"),
+        hasValidUrls: sitemapResult.entries.every((entry) => /^https:\/\/www\.oilbar\.ir\//.test(entry.url) || entry.url === "https://www.oilbar.ir"),
+      },
+      lastRegeneratedAt: regenerated,
+    },
+  };
+}
+
+export async function getAuthorsTabData(): Promise<AuthorsTabData> {
+  const authors = await prisma.author.findMany({ include: { _count: { select: { posts: true } } }, orderBy: { updatedAt: "desc" } });
+  return { authors: authors.map((author) => ({ ...author, articleCount: author._count.posts })) };
+}
+
+export async function getHomepageTabData(): Promise<HomepageTabData> {
+  const [blocks, revisions] = await Promise.all([
+    prisma.homepageBlock.findMany({ orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }] }),
+    prisma.homepageBlockRevision.findMany({ orderBy: { createdAt: "desc" }, take: 200 }),
+  ]);
+  return { blocks, revisions: revisions.map((revision) => ({ id: revision.id, blockId: revision.blockId, createdAt: revision.createdAt })) };
+}
+
+export async function getNotFoundTabData() {
+  const setting = await prisma.siteSetting.findUnique({ where: { key: "error.404.config" } });
+  return setting?.value ?? '{"title":"صفحه موردنظر پیدا نشد","description":"آدرس صفحه تغییر کرده است.","buttonLabel":"بازگشت به فروشگاه","buttonHref":"/products","showSearch":true,"showCategories":true,"showProducts":true}';
 }
 
 function normalizeBlogFaqItems(value: unknown): Array<{ question: string; answer: string }> {

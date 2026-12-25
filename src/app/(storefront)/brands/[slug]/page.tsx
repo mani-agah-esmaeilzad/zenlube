@@ -7,11 +7,15 @@ import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { StorefrontPageIntro } from "@/components/ui/storefront-page-intro";
+import { ManagedPageSections } from "@/components/content/managed-page-sections";
 import { buildBrandPageStructuredData, getBrandSeoContent } from "@/lib/brand-seo";
 import { getAllProductsWithFilters, getBrandLandingBySlug } from "@/lib/data";
 import { getRelatedBrandArticles } from "@/lib/data/brand-articles";
 import { getPaginationParams } from "@/lib/pagination";
-import { buildPageMetadata, serializeStructuredData } from "@/lib/seo";
+import { buildPageMetadata } from "@/lib/seo";
+import { applyManagedPageMetadata } from "@/lib/managed-page";
+import { getSchemaPageConfig } from "@/lib/schema-config";
+import { StructuredData } from "@/components/seo/structured-data";
 
 type BrandPageProps = {
   params: Promise<{ slug: string }>;
@@ -35,7 +39,7 @@ export async function generateMetadata({ params, searchParams }: BrandPageProps)
   const { page } = getPaginationParams(query, { defaultPageSize: 12, maxPageSize: 12 });
   const seo = getBrandSeoContent(brandLanding.brand.slug, brandLanding.brand.name);
 
-  return buildPageMetadata({
+  return applyManagedPageMetadata(`/brands/${encodeURIComponent(slug)}`, buildPageMetadata({
     pathname: page > 1 ? `/brands/${encodeURIComponent(slug)}?page=${page}` : `/brands/${encodeURIComponent(slug)}`,
     title: page > 1
       ? `خرید محصولات ${brandLanding.brand.name} | صفحه ${page.toLocaleString("fa-IR")} | اویل‌بار`
@@ -43,7 +47,7 @@ export async function generateMetadata({ params, searchParams }: BrandPageProps)
     description: seo.intro,
     imageUrl: brandLanding.brand.imageUrl,
     noindex: page > 1,
-  });
+  }));
 }
 
 export default async function BrandPage({ params, searchParams }: BrandPageProps) {
@@ -62,6 +66,7 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
 
   const { brand, categorySummaries, availableCount, unavailableCount } = brandLanding;
   const seo = getBrandSeoContent(brand.slug, brand.name);
+  const schemaConfig = await getSchemaPageConfig("BRAND", `/brands/${brand.slug}`);
   const { items, pageInfo } = productsResult;
   const structuredData = buildBrandPageStructuredData({
     brandName: brand.name,
@@ -72,10 +77,8 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
 
   return (
     <div className="container-zen space-y-7 py-5 sm:py-6 md:py-8">
-      <script
-        dangerouslySetInnerHTML={{ __html: serializeStructuredData(structuredData) }}
-        type="application/ld+json"
-      />
+      {schemaConfig.enabled ? <StructuredData data={structuredData} /> : null}
+      {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
       <Breadcrumb items={[{ href: "/", label: "خانه" }, { href: "/brands", label: "برندها" }, { label: brand.name }]} />
 
       <StorefrontPageIntro
@@ -153,17 +156,6 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
             <p key={paragraph} className="text-sm leading-8 text-text-muted">{paragraph}</p>
           ))}
         </div>
-        <div className="space-y-3">
-          <h2 className="text-base font-extrabold text-text-strong">سوالات پرتکرار</h2>
-          {seo.faq.map((item) => (
-            <details key={item.question} className="group border-b border-border py-3">
-              <summary className="cursor-pointer list-none text-sm font-extrabold text-text-strong">
-                {item.question}
-              </summary>
-              <p className="mt-2 text-xs leading-7 text-text-muted">{item.answer}</p>
-            </details>
-          ))}
-        </div>
       </section>
 
       {seo.editorialLinks?.length ? (
@@ -197,6 +189,7 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
           </div>
         </section>
       ) : null}
+      <ManagedPageSections pageKey={`/brands/${brand.slug}`} />
     </div>
   );
 }

@@ -14,5 +14,6 @@ export * from "./returns";
 export * from "./special-offers";
 export * from "./torob-orders";
 export * from "./shipping";
+export * from "./site-settings";
 export * from "./shipments";
 export * from "./users";

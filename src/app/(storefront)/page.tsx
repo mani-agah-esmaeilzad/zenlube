@@ -4,13 +4,17 @@ import type { ReactNode, SVGProps } from "react";
 
 import { BlogCard } from "@/components/blog/blog-card";
 import { FuelRevivalBanner } from "@/components/home/fuel-revival-banner";
-import { OctaneBrandBanners } from "@/components/home/octane-brand-banners";
+import { OctaneShowcase } from "@/components/home/octane-showcase";
 import { OilSelectionGuide } from "@/components/home/oil-selection-guide";
+import { ManagedPageSections } from "@/components/content/managed-page-sections";
 import { HeroVehicleFinder } from "@/components/layout/hero-vehicle-finder";
 import { ProductCard } from "@/components/product/product-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StructuredData } from "@/components/seo/structured-data";
+import { HomepageBlocks } from "@/components/home/homepage-blocks";
 import { buildPageMetadata, buildWebsiteStructuredData } from "@/lib/seo";
+import { applyManagedPageMetadata } from "@/lib/managed-page";
+import { getSchemaPageConfig } from "@/lib/schema-config";
 import { SectionHeader } from "@/components/ui/section-header";
 import {
   getBestsellerProducts,
@@ -25,15 +29,19 @@ import {
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export const metadata = buildPageMetadata({
+const fallbackMetadata = buildPageMetadata({
   title: "اویل‌بار | خرید روغن موتور، روغن گیربکس و اکتان بوستر اصل",
   description: "خرید روغن موتور، روغن گیربکس، اکتان بوستر و محصولات مصرفی خودرو با تضمین اصالت. انتخاب روغن براساس مشخصات خودرو و مشاوره فنی اویل‌بار در کرج عظیمیه.",
   pathname: "/",
   imageUrl: "/oilbar-logo-optimized.webp",
 });
 
+export async function generateMetadata() {
+  return applyManagedPageMetadata("/", fallbackMetadata);
+}
+
 export default async function Home() {
-  const [categories, brands, cars, posts, specialOfferProducts, featuredProducts, bestsellerProducts] = await Promise.all([
+  const [categories, brands, cars, posts, specialOfferProducts, featuredProducts, bestsellerProducts, schemaConfig] = await Promise.all([
     getHighlightedCategories().catch(() => []),
     getBrandsWithProductCount().catch(() => []),
     getPopularCars(8).catch(() => []),
@@ -41,6 +49,7 @@ export default async function Home() {
     getSpecialOfferProducts(8).catch(() => []),
     getFeaturedProducts(8).catch(() => []),
     getBestsellerProducts(8).catch(() => []),
+    getSchemaPageConfig("HOMEPAGE", "/"),
   ]);
 
   const selectedProducts = featuredProducts.length ? featuredProducts : bestsellerProducts;
@@ -55,7 +64,9 @@ export default async function Home() {
 
   return (
     <div className="pb-6 md:pb-12">
-      <StructuredData data={buildWebsiteStructuredData()} />
+      {schemaConfig.enabled ? <StructuredData data={buildWebsiteStructuredData()} /> : null}
+      {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
+      <HomepageBlocks />
       <section className="container-zen pt-4 md:pt-8">
         <div className="relative overflow-hidden border-b border-border bg-white">
           <div className="relative grid min-h-[350px] grid-cols-[minmax(0,1.25fr)_minmax(105px,0.75fr)] items-center gap-0 pt-3 sm:min-h-[400px] md:min-h-0 md:grid-cols-2 md:gap-8 md:py-8 lg:py-10">
@@ -91,7 +102,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <OctaneBrandBanners />
+      <OctaneShowcase />
       <FuelRevivalBanner />
 
       {cars.length ? (
@@ -192,6 +203,10 @@ export default async function Home() {
       ) : null}
 
       <OilSelectionGuide />
+
+      <div className="container-zen mt-9 space-y-6 md:mt-14">
+        <ManagedPageSections pageKey="/" />
+      </div>
 
       {!!posts.length && (
         <section className="container-zen mt-9 space-y-4 md:mt-14 md:space-y-6">

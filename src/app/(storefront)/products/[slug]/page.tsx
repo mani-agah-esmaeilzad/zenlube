@@ -17,9 +17,9 @@ import { ReviewForm } from "@/components/review/review-form";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StructuredData } from "@/components/seo/structured-data";
+import { ManagedPageSections } from "@/components/content/managed-page-sections";
 import {
   buildCompatibilityItems,
-  buildProductFaqs,
   buildProductGalleryItems,
   buildProductImportantNotes,
   buildProductQuickFacts,
@@ -29,8 +29,10 @@ import {
 import prisma from "@/lib/prisma";
 import { resolveProductPricing } from "@/lib/pricing";
 import { buildBreadcrumbStructuredData, buildProductPageMetadata, buildProductStructuredData, hasProductRichResultData, SITE_URL } from "@/lib/seo";
+import { getSchemaPageConfig } from "@/lib/schema-config";
 import { cleanProductDescription } from "@/lib/product-description";
 import { getAppSession } from "@/lib/session";
+import { applyManagedPageMetadata, getManagedPage } from "@/lib/managed-page";
 import { storefrontVisibleCarWhere, storefrontVisibleProductWhere } from "@/lib/storefront-visibility";
 
 type ProductPageProps = { params: Promise<{ slug: string }> };
@@ -43,13 +45,13 @@ export async function generateMetadata({ params }: ProductPageProps) {
   const product = await getProductPageData(slug);
 
   return product
-    ? buildProductPageMetadata({
+    ? applyManagedPageMetadata(`/products/${product.slug}`, buildProductPageMetadata({
         baseUrl: SITE_URL,
         description: product.description,
         imageUrl: product.imageUrl,
         name: product.name,
         slug: product.slug,
-      })
+      }))
     : { title: "محصول یافت نشد", robots: { index: false, follow: true } };
 }
 
@@ -96,6 +98,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   if (!product) notFound();
 
+  const managedPage = await getManagedPage(`/products/${product.slug}`);
+
   const wishlistItem = userId
     ? await prisma.wishlistItem.findUnique({
         where: { userId_productId: { userId, productId: product.id } },
@@ -138,10 +142,15 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const quickFacts = buildProductQuickFacts(product);
   const compatibleCars = buildCompatibilityItems(product);
   const importantNotes = buildProductImportantNotes(product);
-  const faqs = buildProductFaqs(product);
+  const managedFaqs = managedPage?.faqs.map((faq) => ({ question: faq.question, answer: faq.answer })) ?? [];
+  const faqs = managedPage?.faqEnabled === false
+    ? []
+    : Array.from(new Map(managedFaqs.map((faq) => [`${faq.question}\u0000${faq.answer}`, faq])).values());
+  const managedH1 = managedPage?.h1?.trim() || product.name;
   const englishTitle = extractEnglishProductLabel(product.name);
   const hasReviewData = product.reviewCount > 0 && product.averageRating != null;
   const descriptionPreview = product.description?.trim();
+  const schemaConfig = await getSchemaPageConfig("PRODUCT", `/products/${product.slug}`);
 
   const breadcrumbStructuredData = buildBreadcrumbStructuredData([
     { name: "خانه", url: baseUrl },
@@ -164,6 +173,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
     sku: product.sku,
     slug: product.slug,
     specifications: specRows,
+    shippingWeightGrams: product.shippingWeightGrams,
+    shippingDetails: (schemaConfig.settings.shippingDetails as Record<string, unknown> | undefined) ?? null,
+    returnPolicy: (schemaConfig.settings.returnPolicy as Record<string, unknown> | undefined) ?? null,
   });
 
   const questionItems = (product.questions ?? []).map((question) => ({
@@ -178,8 +190,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   return (
     <div className="container-zen pb-[calc(11rem+env(safe-area-inset-bottom,0px))] pt-5 sm:pt-6 md:pt-8 lg:pb-8">
-      {hasProductRichResultData(productStructuredData) ? <StructuredData data={productStructuredData} /> : null}
-      <StructuredData data={breadcrumbStructuredData} />
+      {schemaConfig.enabled && hasProductRichResultData(productStructuredData) ? <StructuredData data={productStructuredData} /> : null}
+      {schemaConfig.enabled && schemaConfig.settings.breadcrumb !== false ? <StructuredData data={breadcrumbStructuredData} /> : null}
+      {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
 
       <EngagementTracker entityType="product" entityId={product.id} eventType="product_view" metadata={{ slug: product.slug }} />
       <RecentlyViewedTracker productId={product.id} />
@@ -217,7 +230,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </div>
 
           <h1 className="mt-3 text-[clamp(1.7rem,1.25vw+1.1rem,2.35rem)] font-black leading-[1.5] tracking-[-0.04em] text-text-strong">
-            {product.name}
+            {managedH1}
           </h1>
 
           {englishTitle ? (
@@ -332,6 +345,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           </div>
         </section>
       ) : null}
+      <ManagedPageSections includeFaq={false} pageKey={`/products/${product.slug}`} />
     </div>
   );
 }

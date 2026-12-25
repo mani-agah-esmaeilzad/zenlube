@@ -3,6 +3,31 @@ import prisma from "@/lib/prisma";
 import { buildArchivedProductSlug } from "@/lib/storefront-visibility";
 import type { AdminCarQuestion, AdminProductQuestion } from "./types";
 
+export async function saveAuthor(data: {
+  id?: string; fullName: string; slug: string; profilePhoto?: string; photoAlt?: string; photoTitle?: string; shortBio?: string; biography?: string; jobTitle?: string; expertise: string[]; socialLinks?: unknown; website?: string; seoTitle?: string; metaDescription?: string; noIndex: boolean; isActive: boolean;
+}) {
+  const { id, ...rest } = data;
+  const payload = { ...rest, socialLinks: rest.socialLinks ?? Prisma.JsonNull, profilePhoto: rest.profilePhoto ?? null, photoAlt: rest.photoAlt ?? null, photoTitle: rest.photoTitle ?? null, shortBio: rest.shortBio ?? null, biography: rest.biography ?? null, jobTitle: rest.jobTitle ?? null, website: rest.website ?? null, seoTitle: rest.seoTitle ?? null, metaDescription: rest.metaDescription ?? null } satisfies Prisma.AuthorUncheckedCreateInput;
+  if (id) return prisma.author.update({ where: { id }, data: payload });
+  return prisma.author.create({ data: payload });
+}
+
+export async function deleteAuthor(id: string, replacementId?: string) {
+  const posts = await prisma.blogPost.count({ where: { authorId: id } });
+  if (posts && !replacementId) throw new Error("این نویسنده مقاله دارد؛ ابتدا نویسنده جایگزین انتخاب کنید.");
+  if (posts && replacementId) await prisma.blogPost.updateMany({ where: { authorId: id }, data: { authorId: replacementId } });
+  return prisma.author.delete({ where: { id } });
+}
+
+export async function saveHomepageBlock(data: { id?: string; type: "HERO" | "SLIDER" | "BANNER" | "CATEGORIES" | "FEATURED_PRODUCTS" | "BESTSELLERS" | "NEW_PRODUCTS" | "BRANDS" | "VEHICLE_SEARCH" | "ARTICLES" | "FAQ" | "VIDEO" | "AUDIO" | "SEO_TEXT"; title?: string; description?: string; imageUrl?: string; imageAlt?: string; imageTitle?: string; settings?: string; buttonLabel?: string; buttonHref?: string; selectionMode?: "MANUAL" | "AUTOMATIC"; displayLimit?: number; sortOrder: number; isActive: boolean; desktopVisible: boolean; mobileVisible: boolean; status: "DRAFT" | "PUBLISHED" }) {
+  const { id, ...rest } = data;
+  const payload = { ...rest, title: rest.title ?? null, description: rest.description ?? null, imageUrl: rest.imageUrl ?? null, imageAlt: rest.imageAlt ?? null, imageTitle: rest.imageTitle ?? null, settings: rest.settings ? JSON.parse(rest.settings) : null } satisfies Prisma.HomepageBlockUncheckedCreateInput;
+  if (id) return prisma.homepageBlock.update({ where: { id }, data: payload });
+  return prisma.homepageBlock.create({ data: payload });
+}
+
+export async function deleteHomepageBlock(id: string) { return prisma.homepageBlock.delete({ where: { id } }); }
+
 export type AnswerQuestionPayload = {
   questionId: string;
   answer: string;
@@ -15,6 +40,20 @@ export async function saveCategory(data: {
   slug: string;
   description?: string | null;
   imageUrl?: string | null;
+  imageAlt?: string | null;
+  imageTitle?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  h1?: string | null;
+  topContent?: string | null;
+  bottomContent?: string | null;
+  canonicalUrl?: string | null;
+  noIndex?: boolean;
+  visibilityMode?: "AUTO" | "ALWAYS" | "HIDDEN";
+  showInNavigation?: boolean;
+  showInFooter?: boolean;
+  showOnHomepage?: boolean;
+  sortOrder?: number;
 }) {
   const { id, ...payload } = data;
   if (id) {
@@ -636,6 +675,7 @@ export async function saveBlogPost(data: {
   coverImage?: string | null;
   tags: string[];
   authorName: string;
+  authorId?: string | null;
   readMinutes: number;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   seoTitle?: string | null;
@@ -655,6 +695,7 @@ export async function saveBlogPost(data: {
     seoDescription: payload.seoDescription ?? null,
     isFeatured: payload.isFeatured ?? false,
     categoryId: payload.categoryId ?? null,
+    authorId: payload.authorId ?? null,
     faqItems: faqItems.length ? faqItems : Prisma.JsonNull,
   } satisfies Prisma.BlogPostUncheckedCreateInput;
 
@@ -674,6 +715,97 @@ export async function archiveBlogPost(id: string) {
     where: { id },
     data: { status: "ARCHIVED" },
   });
+}
+
+export async function saveManagedPage(data: {
+  id?: string;
+  pageKey: string;
+  title?: string;
+  description?: string;
+  h1?: string;
+  slug?: string;
+  shareImageUrl?: string;
+  shareImageAlt?: string;
+  shareImageTitle?: string;
+  canonicalUrl?: string;
+  customSchemaJson?: string;
+  noIndex: boolean;
+  topContent?: string;
+  bottomContent?: string;
+  faqEnabled: boolean;
+  videoEnabled: boolean;
+  audioEnabled: boolean;
+  contentUpdatedAt?: Date;
+  faqItems: Array<{ question: string; answer: string; sortOrder: number; isVisible: boolean }>;
+}) {
+  const { id, faqItems, ...pageData } = data;
+  const payload = {
+    ...pageData,
+    title: pageData.title ?? null,
+    description: pageData.description ?? null,
+    h1: pageData.h1 ?? null,
+    slug: pageData.slug ?? null,
+    shareImageUrl: pageData.shareImageUrl ?? null,
+    shareImageAlt: pageData.shareImageAlt ?? null,
+    shareImageTitle: pageData.shareImageTitle ?? null,
+    canonicalUrl: pageData.canonicalUrl ?? null,
+    customSchemaJson: pageData.customSchemaJson ?? null,
+    topContent: pageData.topContent ?? null,
+    bottomContent: pageData.bottomContent ?? null,
+    contentUpdatedAt: pageData.contentUpdatedAt ?? new Date(),
+  } satisfies Prisma.ManagedPageUncheckedCreateInput;
+
+  const page = id
+    ? await prisma.managedPage.update({ where: { id }, data: payload })
+    : await prisma.managedPage.create({ data: payload });
+
+  await prisma.$transaction([
+    prisma.managedPageFaq.deleteMany({ where: { pageId: page.id } }),
+    ...(faqItems.length ? [prisma.managedPageFaq.createMany({ data: faqItems.map((item) => ({ ...item, pageId: page.id })) })] : []),
+  ]);
+}
+
+export async function deleteManagedPage(id: string) {
+  await prisma.managedPage.delete({ where: { id } });
+}
+
+export async function saveManagedPageMedia(data: {
+  id?: string;
+  pageId: string;
+  type: "VIDEO" | "AUDIO";
+  sourceUrl?: string;
+  fileUrl?: string;
+  coverUrl?: string;
+  coverAlt?: string;
+  coverTitle?: string;
+  title: string;
+  description?: string;
+  durationSeconds?: number;
+  transcript?: string;
+  sortOrder: number;
+  isVisible: boolean;
+}) {
+  const { id, ...payload } = data;
+  const normalized = {
+    ...payload,
+    sourceUrl: payload.sourceUrl ?? null,
+    fileUrl: payload.fileUrl ?? null,
+    coverUrl: payload.coverUrl ?? null,
+    coverAlt: payload.coverAlt ?? null,
+    coverTitle: payload.coverTitle ?? null,
+    description: payload.description ?? null,
+    durationSeconds: payload.durationSeconds ?? null,
+    transcript: payload.transcript ?? null,
+  } satisfies Prisma.ManagedPageMediaUncheckedCreateInput;
+  if (id) {
+    await prisma.managedPageMedia.update({ where: { id }, data: normalized });
+    return;
+  }
+  await prisma.managedPageMedia.create({ data: normalized });
+}
+
+export async function deleteManagedPageMedia(id: string) {
+  await prisma.managedPageMedia.delete({ where: { id } });
 }
 
 export async function saveCoupon(data: {

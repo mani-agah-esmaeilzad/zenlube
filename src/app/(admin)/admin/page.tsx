@@ -9,12 +9,17 @@ import {
   getCarsTabData,
   getCategoriesTabData,
   getContentTabData,
+  getPagesTabData,
   getMaintenanceTabData,
   getOverviewTabData,
   getProductsTabData,
   getQuestionsTabData,
   getReportsTabData,
   getSpecialOffersTabData,
+  getSeoTabData,
+  getAuthorsTabData,
+  getHomepageTabData,
+  getNotFoundTabData,
   getUsersTabData,
 } from "@/services/admin/overview";
 import { getOrdersTabData } from "@/services/admin/orders";
@@ -22,6 +27,7 @@ import { BrandsTab } from "@/components/admin/tabs/BrandsTab";
 import { CarsTab } from "@/components/admin/tabs/CarsTab";
 import { CategoriesTab } from "@/components/admin/tabs/CategoriesTab";
 import { ContentTab } from "@/components/admin/tabs/ContentTab";
+import { PagesTab } from "@/components/admin/tabs/PagesTab";
 import { MaintenanceTab } from "@/components/admin/tabs/MaintenanceTab";
 import { OverviewTab } from "@/components/admin/tabs/OverviewTab";
 import { OrdersTab } from "@/components/admin/tabs/OrdersTab";
@@ -41,6 +47,10 @@ import { getCartsTabData } from "@/services/admin/carts";
 import { getTorobOrdersTabData } from "@/services/admin/torob-orders";
 import { TorobOrdersTab } from "@/components/admin/tabs/TorobOrdersTab";
 import { ProfitTab } from "@/components/admin/tabs/ProfitTab";
+import { SeoTab } from "@/components/admin/tabs/SeoTab";
+import { AuthorsTab } from "@/components/admin/tabs/AuthorsTab";
+import { HomepageTab } from "@/components/admin/tabs/HomepageTab";
+import { NotFoundTab } from "@/components/admin/tabs/NotFoundTab";
 import { getProfitTabData } from "@/services/admin/profit";
 
 export const revalidate = 0;
@@ -124,6 +134,36 @@ const tabs = [
     label: "محتوا و تنظیمات",
     description: "محتوا، ساختار صفحات و تنظیمات نمایشی را مدیریت کنید.",
     icon: SlidersIcon,
+  },
+  {
+    id: "pages",
+    label: "صفحات سایت",
+    description: "متن، سئو، سوالات متداول، ویدیو و ویس هر صفحه عمومی را مستقل مدیریت کنید.",
+    icon: FileTextIcon,
+  },
+  {
+    id: "seo",
+    label: "مدیریت سئو",
+    description: "اسکیما، ریدایرکت، robots.txt، llms.txt، اطلاعات فروشگاه و اتصال‌های قابل مدیریت را کنترل کنید.",
+    icon: SlidersIcon,
+  },
+  {
+    id: "authors",
+    label: "نویسندگان",
+    description: "پروفایل نویسندگان، تخصص و ارتباط امن آن‌ها با مقالات را مدیریت کنید.",
+    icon: UsersIcon,
+  },
+  {
+    id: "homepage",
+    label: "صفحه اصلی",
+    description: "ترتیب و وضعیت بلوک‌های صفحه اصلی را بدون تغییر قالب فروشگاه مدیریت کنید.",
+    icon: HomeIcon,
+  },
+  {
+    id: "404",
+    label: "صفحه ۴۰۴",
+    description: "متن، جستجو و پیشنهادهای صفحه‌های ناموجود را مدیریت کنید.",
+    icon: FileTextIcon,
   },
   {
     id: "brands",
@@ -380,6 +420,26 @@ async function renderActiveTab(
       const data = await getContentTabData();
       return <ContentTab data={data} />;
     }
+    case "pages": {
+      const data = await getPagesTabData();
+      return <PagesTab data={data} />;
+    }
+    case "seo": {
+      const data = await getSeoTabData();
+      return <SeoTab data={data} />;
+    }
+    case "authors": {
+      const data = await getAuthorsTabData();
+      return <AuthorsTab data={data} />;
+    }
+    case "homepage": {
+      const data = await getHomepageTabData();
+      return <HomepageTab data={data} />;
+    }
+    case "404": {
+      const value = await getNotFoundTabData();
+      return <NotFoundTab value={value} />;
+    }
     case "brands": {
       const data = await getBrandsTabData();
       return <BrandsTab data={data} />;
@@ -512,6 +572,15 @@ function SlidersIcon(props: SVGProps<SVGSVGElement>) {
       <path d="M4 12h2" />
       <path d="M10 12h10" />
       <path d="M8 9v6" />
+    </svg>
+  );
+}
+
+function FileTextIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} viewBox="0 0 24 24" {...props}>
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v5h5M9 12h6M9 16h6" />
     </svg>
   );
 }

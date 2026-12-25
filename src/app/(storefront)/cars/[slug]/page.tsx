@@ -5,6 +5,7 @@ import { QuestionForm } from "@/components/forms/question-form";
 import { QuestionList } from "@/components/questions/question-list";
 import { EngagementTracker } from "@/components/analytics/engagement-tracker";
 import { ProductCard } from "@/components/product/product-card";
+import { ManagedPageSections } from "@/components/content/managed-page-sections";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import {
   buildNotebookData,
@@ -18,9 +19,10 @@ import {
   buildBreadcrumbStructuredData,
   buildCarPageMetadata,
   buildCarPageStructuredData,
-  buildFaqStructuredData,
   SITE_URL,
 } from "@/lib/seo";
+import { applyManagedPageMetadata } from "@/lib/managed-page";
+import { getSchemaPageConfig } from "@/lib/schema-config";
 
 type CarPageProps = {
   params: Promise<{ slug: string }>;
@@ -55,7 +57,7 @@ export async function generateMetadata({ params }: CarPageProps) {
   const car = await getCarBySlug(slug);
 
   if (!car) return { title: "خودرو یافت نشد", robots: { index: false, follow: true } };
-  return buildCarPageMetadata(car);
+  return applyManagedPageMetadata(`/cars/${encodeURIComponent(slug)}`, buildCarPageMetadata(car));
 }
 
 export default async function CarDetailPage({ params }: CarPageProps) {
@@ -69,6 +71,7 @@ export default async function CarDetailPage({ params }: CarPageProps) {
     getRelatedBlogPostsForCar(car.manufacturer, car.model, 3),
   ]);
   const title = `${car.manufacturer} ${car.model}${car.generation ? ` ${car.generation}` : ""}`;
+  const schemaConfig = await getSchemaPageConfig("VEHICLE", `/cars/${car.slug}`);
   const modelHub = MODEL_HUB_BY_VARIANT.get(car.slug);
   const years = car.yearFrom || car.yearTo ? `${car.yearFrom ?? "نامشخص"} تا ${car.yearTo ?? "نامشخص"}` : "نامشخص";
   const oilCapacity = resolveCarOilCapacityLabel(car);
@@ -161,21 +164,15 @@ export default async function CarDetailPage({ params }: CarPageProps) {
     },
   ];
 
-  const faqs = [
-    ["چه روغنی برای این خودرو مناسب است؟", car.viscosity ? `روغن با ویسکوزیته ${car.viscosity} و استاندارد ${car.specification ?? "مطابق دفترچه خودرو"} پیشنهاد می‌شود.` : "برای این خودرو هنوز ویسکوزیته پیشنهادی ثبت نشده است."],
-    ["حجم روغن موتور چقدر است؟", `حجم روغن موتور برای این مدل ${oilCapacity} ثبت شده است.`],
-    ["هر چند کیلومتر روغن باید تعویض شود؟", "بازه تعویض را از برنامه سرویس همین نسخه خودرو بررسی کنید؛ نوع موتور، شرایط رانندگی و کارکرد زمانی می‌توانند این بازه را تغییر دهند. عدد عمومی برای همه خودروها مناسب نیست."],
-  ];
-
   return (
     <div className="container-zen space-y-8 py-6 md:py-8">
-      <StructuredData data={buildBreadcrumbStructuredData([
+      {schemaConfig.enabled ? <StructuredData data={buildBreadcrumbStructuredData([
         { name: "خانه", url: SITE_URL },
         { name: "دفترچه خودروها", url: `${SITE_URL}/cars` },
         { name: title, url: `${SITE_URL}/cars/${encodeURIComponent(car.slug)}` },
-      ])} />
-      <StructuredData data={buildCarPageStructuredData(car)} />
-      <StructuredData data={buildFaqStructuredData(faqs.map(([question, answer]) => ({ question, answer })))} />
+      ])} /> : null}
+      {schemaConfig.enabled ? <StructuredData data={buildCarPageStructuredData(car)} /> : null}
+      {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
       <EngagementTracker entityType="car" entityId={car.id} eventType="notebook_view" metadata={{ slug: car.slug }} />
 
       <Breadcrumb items={[{ href: "/", label: "خانه" }, { href: "/cars", label: "دفترچه خودروها" }, { label: title }]} />
@@ -247,18 +244,6 @@ export default async function CarDetailPage({ params }: CarPageProps) {
         </section>
       )}
 
-      <section className="border-t border-border pt-6">
-        <h2 className="section-title">سوالات پرتکرار</h2>
-        <div className="mt-5 divide-y divide-border border-y border-border">
-          {faqs.map(([question, answer]) => (
-            <details key={question} className="py-4">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-bold text-text-strong">{question}</summary>
-              <p className="mt-3 text-sm leading-7 text-text-muted">{answer}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
       <section className="grid gap-6 lg:grid-cols-2">
         <QuestionForm type="car" slug={car.slug} title={`سوالات شما درباره ${title}`} />
         <QuestionList items={questionItems} emptyMessage="هنوز سوالی برای این خودرو ثبت نشده است." />
@@ -313,6 +298,7 @@ export default async function CarDetailPage({ params }: CarPageProps) {
           </div>
         </section>
       )}
+      <ManagedPageSections pageKey={`/cars/${car.slug}`} />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import type { NextFetchEvent, NextRequest } from "next/server";
-import { withAuth } from "next-auth/middleware";
-import type { NextRequestWithAuth } from "next-auth/middleware";
+import type { NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
 
 import { config as appConfig } from "@/lib/config";
 import {
@@ -11,14 +10,14 @@ import {
   TOROB_ATTRIBUTION_MAX_AGE_SECONDS,
 } from "@/lib/torob-attribution";
 
-const adminMiddleware = withAuth(
-  function middleware(request) {
+async function adminMiddleware(request: NextRequest) {
     if (request.nextUrl.pathname.startsWith("/admin/login")) {
       return NextResponse.next();
     }
 
-    const role = request.nextauth?.token?.role;
-    const adminExpiresAt = request.nextauth?.token?.adminExpiresAt;
+    const token = await getToken({ req: request, secret: appConfig.NEXTAUTH_SECRET });
+    const role = token?.role;
+    const adminExpiresAt = token?.adminExpiresAt;
 
     if (role === "ADMIN" && typeof adminExpiresAt === "number") {
       const now = Math.floor(Date.now() / 1000);
@@ -37,23 +36,48 @@ const adminMiddleware = withAuth(
     }
 
     return NextResponse.next();
-  },
-  {
-    pages: { signIn: "/sign-in" },
-    callbacks: {
-      authorized: ({ token, req }) => {
-        if (req.nextUrl.pathname.startsWith("/admin/login")) return true;
-        if (!token || token.role !== "ADMIN") return false;
-        if (typeof token.adminExpiresAt === "number") return token.adminExpiresAt > Math.floor(Date.now() / 1000);
-        return true;
-      },
-    },
-  },
-);
+}
 
-export async function middleware(request: NextRequest, event: NextFetchEvent) {
+function escapeHtml(value: unknown, fallback: string) {
+  return String(value || fallback).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character] || character));
+}
+
+export async function middleware(request: NextRequest) {
+  const routeMatch = request.nextUrl.pathname.match(/^\/(products|categories|brands|blog|cars|authors)\/([^/]+)\/?$/);
+  if (routeMatch) {
+    const type = ({ products: "product", categories: "category", brands: "brand", blog: "article", cars: "car", authors: "author" } as const)[routeMatch[1] as "products" | "categories" | "brands" | "blog" | "cars" | "authors"];
+    try {
+      const check = await fetch(new URL(`/api/internal/route-exists?type=${type}&slug=${encodeURIComponent(routeMatch[2])}`, "http://127.0.0.1:3000"), { cache: "no-store" });
+      if (check.status === 404) {
+        const payload = await check.json().catch(() => ({})) as { config?: Record<string, unknown> };
+        const config = payload.config || {};
+        const title = escapeHtml(config.title, "صفحه موردنظر پیدا نشد");
+        const description = escapeHtml(config.description, "ممکن است آدرس صفحه تغییر کرده باشد یا محتوای موردنظر دیگر در فروشگاه فعال نباشد.");
+        const buttonLabel = escapeHtml(config.buttonLabel, "بازگشت به فروشگاه");
+        const buttonHref = typeof config.buttonHref === "string" && config.buttonHref.startsWith("/") ? config.buttonHref : "/products";
+        return new NextResponse(`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="robots" content="noindex,follow"><title>${title} | اویل‌بار</title></head><body style="font-family:Arial,sans-serif;text-align:center;padding:12vh 1rem;color:#1f2937"><main><h1>${title}</h1><p>${description}</p><a href="${buttonHref}" style="display:inline-block;margin-top:1rem;padding:.75rem 1.25rem;background:#d97706;color:#fff;border-radius:.75rem;text-decoration:none">${buttonLabel}</a></main></body></html>`, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "x-robots-tag": "noindex, follow" } });
+      }
+    } catch {
+      // A temporary database failure must not take down a valid storefront route.
+    }
+  }
+  if (!request.nextUrl.pathname.startsWith("/api/") && !request.nextUrl.pathname.startsWith("/_next/")) {
+    try {
+      const redirectResponse = await fetch(new URL(`/api/internal/redirects?path=${encodeURIComponent(request.nextUrl.pathname)}`, request.url), { headers: { "x-oilbar-redirect-check": "1" }, cache: "no-store" });
+      if (redirectResponse.ok) {
+        const data = await redirectResponse.json() as { redirect?: string | null; statusCode?: number };
+        if (data.redirect && (data.statusCode === 301 || data.statusCode === 302)) {
+          const target = new URL(data.redirect, request.url);
+          if (!target.search && request.nextUrl.search) target.search = request.nextUrl.search;
+          if (target.href !== request.url) return NextResponse.redirect(target, data.statusCode);
+        }
+      }
+    } catch {
+      // Redirects are an enhancement; a database/network failure must not block the storefront.
+    }
+  }
   if (request.nextUrl.pathname.startsWith("/admin")) {
-    return adminMiddleware(request as NextRequestWithAuth, event);
+    return adminMiddleware(request);
   }
 
   const clickId = request.nextUrl.searchParams.get("torob_clid");
@@ -74,5 +98,5 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/products/:path*"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

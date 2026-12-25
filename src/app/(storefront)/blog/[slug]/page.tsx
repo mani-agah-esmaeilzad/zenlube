@@ -2,12 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BlogArticle } from "@/components/blog/blog-article";
 import { ProductCard } from "@/components/product/product-card";
+import { ManagedPageSections } from "@/components/content/managed-page-sections";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { getBlogPostBySlug } from "@/lib/data";
 import { getFallbackBlogPost } from "@/lib/fallback-blog-posts";
 import { StructuredData } from "@/components/seo/structured-data";
 import { buildArticleStructuredData, buildBreadcrumbStructuredData, buildPageMetadata, SITE_URL } from "@/lib/seo";
+import { getSchemaPageConfig } from "@/lib/schema-config";
 import { getEditorialGuideLinks } from "@/lib/blog-topic-clusters";
+import { applyManagedPageMetadata } from "@/lib/managed-page";
 
 type BlogPostPageProps = {
   params: Promise<{ slug: string }>;
@@ -27,13 +30,13 @@ export async function generateMetadata({ params }: BlogPostPageProps) {
     };
   }
 
-  return buildPageMetadata({
+  return applyManagedPageMetadata(`/blog/${encodeURIComponent(post.slug)}`, buildPageMetadata({
     title: post.seoTitle ?? `${post.title} | مجله اویل‌بار`,
     description: post.seoDescription ?? post.excerpt,
     pathname: `/blog/${encodeURIComponent(post.slug)}`,
     imageUrl: post.coverImage,
     type: "article",
-  });
+  }));
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
@@ -48,6 +51,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     dateStyle: "medium",
   }).format(new Date(post.publishedAt));
   const faqItems = normalizeBlogFaqItems(post.faqItems);
+  const schemaConfig = await getSchemaPageConfig("ARTICLE", `/blog/${post.slug}`);
   const editorialGuideLinks = getEditorialGuideLinks(post.slug);
   const relatedBrands = Array.from(
     new Map(
@@ -59,13 +63,14 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   return (
     <div className="container-zen py-5 sm:py-6 md:py-8">
-      <StructuredData data={buildArticleStructuredData(post)} />
-      {faqItems.length ? <StructuredData data={buildFaqStructuredData(faqItems)} /> : null}
-      <StructuredData data={buildBreadcrumbStructuredData([
+      {schemaConfig.enabled ? <StructuredData data={buildArticleStructuredData(post)} /> : null}
+      {schemaConfig.enabled && schemaConfig.settings.faq !== false && faqItems.length ? <StructuredData data={buildFaqStructuredData(faqItems)} /> : null}
+      {schemaConfig.enabled && schemaConfig.settings.breadcrumb !== false ? <StructuredData data={buildBreadcrumbStructuredData([
         { name: "خانه", url: SITE_URL },
         { name: "مجله اویل‌بار", url: `${SITE_URL}/blog` },
         { name: post.title, url: `${SITE_URL}/blog/${encodeURIComponent(post.slug)}` },
-      ])} />
+      ])} /> : null}
+      {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
       <div className="mx-auto max-w-4xl space-y-5 text-text-strong sm:space-y-8">
         <Breadcrumb items={[{ href: "/", label: "خانه" }, { href: "/blog", label: "مجله اویل‌بار" }, { label: post.title }]} />
         <header className="border-r-4 border-primary-accent-strong py-2 pr-4 sm:pr-6">
@@ -187,6 +192,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             </div>
           </section>
         ) : null}
+        <ManagedPageSections pageKey={`/blog/${post.slug}`} />
       </div>
     </div>
   );

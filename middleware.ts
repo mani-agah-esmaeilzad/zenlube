@@ -25,6 +25,13 @@ async function protectAdmin(request: NextRequest) {
 
 export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === "/products" || request.nextUrl.pathname === "/products/") {
+    const brand = request.nextUrl.searchParams.get("brand")?.trim().toLowerCase();
+    const hasMeaningfulFilter = ["category", "viscosity", "oilType", "volume", "minPrice", "maxPrice", "availability", "car", "q", "query"].some((key) => request.nextUrl.searchParams.has(key));
+    const knownBrands = new Set(["aidlube", "bareliz", "fosser", "zado", "xado", "zic", "aisin", "caspian", "woofer", "persia-sign", "behtam", "motosel", "castrol"]);
+    if (brand && knownBrands.has(brand) && !hasMeaningfulFilter) {
+      const page = request.nextUrl.searchParams.get("page");
+      return NextResponse.redirect(new URL(`/brands/${encodeURIComponent(brand)}${page && Number(page) > 1 ? `?page=${encodeURIComponent(page)}` : ""}`, request.url), 301);
+    }
     try {
       const response = await fetch(new URL(`/api/internal/brand-filter-redirect?pathname=${encodeURIComponent(request.nextUrl.pathname)}&search=${encodeURIComponent(request.nextUrl.search)}`, request.url), { cache: "no-store" });
       if (response.ok) { const data = await response.json() as { redirect?: string | null }; if (data.redirect) return NextResponse.redirect(new URL(data.redirect, request.url), 301); }

@@ -24,6 +24,12 @@ async function protectAdmin(request: NextRequest) {
 }
 
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/products" || request.nextUrl.pathname === "/products/") {
+    try {
+      const response = await fetch(new URL(`/api/internal/brand-filter-redirect?pathname=${encodeURIComponent(request.nextUrl.pathname)}&search=${encodeURIComponent(request.nextUrl.search)}`, request.url), { cache: "no-store" });
+      if (response.ok) { const data = await response.json() as { redirect?: string | null }; if (data.redirect) return NextResponse.redirect(new URL(data.redirect, request.url), 301); }
+    } catch { /* do not block catalog if redirect lookup is unavailable */ }
+  }
   if (request.nextUrl.pathname.startsWith("/admin")) return protectAdmin(request);
   if (request.nextUrl.pathname === "/cars/compare" || request.nextUrl.pathname === "/cars/compare/") return NextResponse.next();
 

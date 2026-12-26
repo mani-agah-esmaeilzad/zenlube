@@ -269,6 +269,8 @@ model Category {
   updatedAt         DateTime               @updatedAt
   products          Product[]
   policies          StorePolicy[]
+  filterConfigs     ProductFilterConfig[]
+  filterLandings    ProductFilterLanding[]
   parent            Category?              @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
   children          Category[]             @relation("CategoryTree")
 }
@@ -1192,6 +1194,42 @@ model StorePolicy {
 
   @@unique([scope, key, categoryId, productId])
   @@index([scope, isVisible])
+}
+
+model ProductFilterConfig {
+  id                String    @id @default(cuid())
+  categoryId        String?
+  key               String
+  title             String
+  fieldType         String    @default("MULTI_SELECT")
+  values            Json?
+  sortOrder         Int       @default(0)
+  isVisible         Boolean   @default(true)
+  noIndex           Boolean   @default(true)
+  canonicalTemplate String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  category          Category? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, key])
+  @@index([categoryId, isVisible, sortOrder])
+}
+
+model ProductFilterLanding {
+  id           String    @id @default(cuid())
+  categoryId   String?
+  slug         String    @unique
+  title        String
+  description  String?   @db.Text
+  params       Json
+  canonicalUrl String?
+  noIndex      Boolean   @default(true)
+  isPublished  Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  category     Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([categoryId, isPublished])
 }
 
 model ArticleFeatureSetting {

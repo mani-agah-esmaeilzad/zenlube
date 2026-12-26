@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 
 export async function getPhase2TabData() {
-  const [products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities] = await Promise.all([
+  const [products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities, filterConfigs, filterLandings] = await Promise.all([
     prisma.product.findMany({ orderBy: { updatedAt: "desc" }, take: 80, select: { id: true, name: true, slug: true, price: true, stock: true } }),
     prisma.productAttributeDefinition.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }], include: { options: true, _count: { select: { values: true } } } }),
     prisma.productReview.findMany({ orderBy: { createdAt: "desc" }, take: 80, include: { product: { select: { name: true, slug: true } } } }),
@@ -15,8 +15,10 @@ export async function getPhase2TabData() {
     prisma.car.findMany({ orderBy: [{ manufacturer: "asc" }, { model: "asc" }], take: 200, select: { id: true, manufacturer: true, model: true, slug: true } }),
     prisma.blogPost.findMany({ orderBy: { updatedAt: "desc" }, take: 80, select: { id: true, title: true, slug: true, authorBoxEnabled: true } }),
     prisma.productCar.findMany({ orderBy: { createdAt: "desc" }, take: 120, include: { product: { select: { name: true, slug: true } }, car: { select: { manufacturer: true, model: true, slug: true } } } }),
+    prisma.productFilterConfig.findMany({ orderBy: [{ sortOrder: "asc" }, { title: "asc" }], take: 120, include: { category: { select: { name: true, slug: true } } } }),
+    prisma.productFilterLanding.findMany({ orderBy: { updatedAt: "desc" }, take: 80, include: { category: { select: { name: true, slug: true } } } }),
   ]);
-  return { products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities };
+  return { products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities, filterConfigs, filterLandings };
 }
 
 export async function getProductRecommendationData(productId: string) {

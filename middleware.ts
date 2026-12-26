@@ -25,6 +25,7 @@ async function protectAdmin(request: NextRequest) {
 
 export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/admin")) return protectAdmin(request);
+  if (request.nextUrl.pathname === "/cars/compare" || request.nextUrl.pathname === "/cars/compare/") return NextResponse.next();
 
   const routeMatch = request.nextUrl.pathname.match(/^\/(products|categories|brands|blog|cars|authors)\/([^/]+)\/?$/);
   if (routeMatch && !(routeMatch[1] === "cars" && routeMatch[2] === "compare")) {

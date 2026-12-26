@@ -27,7 +27,7 @@ export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/admin")) return protectAdmin(request);
 
   const routeMatch = request.nextUrl.pathname.match(/^\/(products|categories|brands|blog|cars|authors)\/([^/]+)\/?$/);
-  if (routeMatch) {
+  if (routeMatch && !(routeMatch[1] === "cars" && routeMatch[2] === "compare")) {
     const type = ({ products: "product", categories: "category", brands: "brand", blog: "article", cars: "car", authors: "author" } as const)[routeMatch[1] as "products" | "categories" | "brands" | "blog" | "cars" | "authors"];
     try {
       const check = await fetch(new URL(`/api/internal/route-exists?type=${type}&slug=${encodeURIComponent(routeMatch[2])}`, "http://127.0.0.1:3000"), { cache: "no-store" });

@@ -53,7 +53,7 @@ export async function getRelatedContent(sourceType: RelatedSource, sourceId: str
       const item = await prisma.product.findFirst({ where: { id: row.targetId, price: { gt: 0 } }, select: { id: true, name: true, slug: true, description: true } });
       if (item) result.push({ id: item.id, type: row.targetType, title: item.name, slug: `/products/${item.slug}`, description: row.description ?? item.description });
     } else if (row.targetType === "BLOG") {
-      const item = await prisma.blogPost.findFirst({ where: { id: row.targetId, isPublished: true }, select: { id: true, title: true, slug: true, excerpt: true } });
+      const item = await prisma.blogPost.findFirst({ where: { id: row.targetId, status: "PUBLISHED" }, select: { id: true, title: true, slug: true, excerpt: true } });
       if (item) result.push({ id: item.id, type: row.targetType, title: item.title, slug: `/blog/${item.slug}`, description: row.description ?? item.excerpt });
     } else if (row.targetType === "CAR") {
       const item = await prisma.car.findFirst({ where: { id: row.targetId, isActive: true }, select: { id: true, manufacturer: true, model: true, slug: true } });

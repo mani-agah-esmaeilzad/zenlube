@@ -32,7 +32,7 @@
 
 - commitهای این دور: `37b3b55` (نه الزام و migrationها)، `f9742db`، `42aee23`، `9e650ba` و `4f6f7eb` (فعال‌سازی و canonical host برای redirectهای brand-only).
 - migrationهای این دور: `20261226070000_product_grouping`، `20261226071000_vehicle_management_fields`، `20261226072000_vehicle_comparison_builder`، `20261226073000_article_drafts_versions`.
-- backup: `/opt/oilbar-backups/phase2b-20261226023804` شامل `database.sql`، `.env`، پیکربندی nginx/systemd و آرشیو رسانه‌ها.
+- backup: `/opt/oilbar-backups/phase2c-20261226033816` شامل dump واقعی PostgreSQL، `.env`، پیکربندی nginx/systemd و آرشیو رسانه‌ها؛ backup قبلی `/opt/oilbar-backups/phase2b-20261226023804` نیز حفظ شد.
 - تست خودکار: ۲۳۵ تست، ۲۳۵ موفق؛ `tsc --noEmit` موفق؛ build موفق؛ lint بدون error (warningهای img/unused موجود).
 - build production روی سرور موفق و `oilbar-web.service` فعال است.
 - smoke production: `/`، `/admin/login`، `/products`، `/cars`، `/sitemap.xml` و `/robots.txt` کد ۲۰۰؛ مسیر ناشناخته کد ۴۰۴.

@@ -34,7 +34,7 @@
 
 ## استقرار
 
-استقرار این commit پس از تأیید build و smoke نهایی روی سرور Oilbar انجام می‌شود. قبل از استقرار، backup جداگانهٔ دیتابیس/تنظیمات در مسیر backupهای سرور ساخته خواهد شد و migration یا تغییر مخرب داده‌ای در این مرحله وجود ندارد.
+کدهای `797feac` و `959350a` روی سرور منتشر شدند؛ build و restart سرویس موفق است. ریدایرکت احراز هویت پنل از پشت nginx نیز با `X-Forwarded-Host` و canonical redirect اصلاح شد و `nginx -t` موفق بود. backup دیتابیس در `/opt/oilbar-backups/phase3-20261226090747/database.sql` و backup کانفیگ در `/opt/oilbar-backups/nginx/oilbar.conf.backup-20261226091243` ذخیره شده است. migration جدیدی در این commit لازم نبود.
 
 ## محدودیت واقعی
 

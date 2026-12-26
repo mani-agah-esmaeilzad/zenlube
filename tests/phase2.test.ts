@@ -1,4 +1,5 @@
 import test from "node:test";
+import { evaluateVehicleCompatibility } from "@/lib/vehicle-compatibility";
 import assert from "node:assert/strict";
 import { calculateReadingMinutes, extractArticleHeadings } from "@/lib/article-features";
 
@@ -16,4 +17,14 @@ test("phase two variant price prefers discounted price", () => {
   const variant = { regularPrice: 1_000, discountedPrice: 800, stock: 3 };
   assert.equal(Number(variant.discountedPrice ?? variant.regularPrice), 800);
   assert.equal(variant.stock > 0, true);
+});
+
+test("vehicle compatibility engine rejects conflicting API and accepts verified matching requirements", () => {
+  const base = { product: { viscosity: "5W-30", approvals: "API SP, ACEA C3", oilType: "synthetic", tags: [], technicalSpecs: { api: ["SP"], acea: ["C3"] } }, vehicle: { engineType: "توربو", engineCode: "G4FJ", yearFrom: 2018, yearTo: 2022 } };
+  const match = evaluateVehicleCompatibility({ ...base, requirements: { viscosities: ["5W-30"], api: ["SP"], acea: ["C3"], engineCodes: ["G4FJ"], yearFrom: 2017, yearTo: 2023 } });
+  assert.equal(match.matches, true);
+  assert.equal(match.reasons.some((reason) => reason.includes("استاندارد")), true);
+  const conflict = evaluateVehicleCompatibility({ ...base, requirements: { api: ["SN"], acea: ["C5"] } });
+  assert.equal(conflict.matches, false);
+  assert.equal(conflict.excluded.length, 2);
 });

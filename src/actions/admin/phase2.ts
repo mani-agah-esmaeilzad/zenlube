@@ -83,6 +83,90 @@ export async function saveMediaMetadataAction(formData: FormData): Promise<Actio
   await prisma.mediaAsset.update({ where: { id }, data: { alt: text(formData.get("alt")) || null, title: text(formData.get("title")) || null, optimizationQuality: Math.min(100, Math.max(1, int(formData.get("quality"), 82))), optimizationStatus: "READY" } }); await createAuditLog({ actorUserId: userId, targetType: "media_asset", targetId: id, action: "update", summary: "اطلاعات رسانه ذخیره شد." }); return done();
 }
 
+export async function saveCompatibilityAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin();
+  const id = text(formData.get("id"));
+  const productId = text(formData.get("productId"));
+  const carId = text(formData.get("carId"));
+  if (!productId || !carId) return { success: false, message: "محصول و خودرو الزامی است." };
+  const data = {
+    productId,
+    carId,
+    note: text(formData.get("note")) || null,
+    viscosityOverride: text(formData.get("viscosityOverride")) || null,
+    requirements: formData.get("requirements") ? json(formData.get("requirements"), {}) : undefined,
+    sourceName: text(formData.get("sourceName")) || null,
+    sourceUrl: text(formData.get("sourceUrl")) || null,
+    yearFrom: formData.get("yearFrom") ? int(formData.get("yearFrom")) : null,
+    yearTo: formData.get("yearTo") ? int(formData.get("yearTo")) : null,
+    engineCode: text(formData.get("engineCode")) || null,
+    isVerified: formData.get("isVerified") === "on",
+  };
+  const saved = id ? await prisma.productCar.update({ where: { id }, data }) : await prisma.productCar.upsert({ where: { productId_carId: { productId, carId } }, update: data, create: data });
+  await createAuditLog({ actorUserId: userId, targetType: "product_car", targetId: saved.id, action: id ? "update" : "upsert", summary: "سازگاری محصول و خودرو ذخیره شد." });
+  return done();
+}
+
+export async function deleteCompatibilityAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin();
+  const id = text(formData.get("id"));
+  if (!id) return { success: false, message: "رابطهٔ سازگاری نامعتبر است." };
+  await prisma.productCar.delete({ where: { id } });
+  await createAuditLog({ actorUserId: userId, targetType: "product_car", targetId: id, action: "delete", summary: "رابطهٔ سازگاری حذف شد." });
+  return done();
+}
+
+export async function importCompatibilityCsvAction(formData: FormData): Promise<ActionResult> {
+  await admin();
+  const csv = text(formData.get("csv"));
+  const rows = csv.split(/\r?\n/).map((line) => line.split(",").map((cell) => cell.trim())).filter((row) => row.length >= 2 && row[0] !== "productId");
+  let imported = 0;
+  for (const [productId, carId, viscosityOverride, yearFrom, yearTo, engineCode, sourceName, sourceUrl] of rows) {
+    if (!productId || !carId) continue;
+    await prisma.productCar.upsert({ where: { productId_carId: { productId, carId } }, update: { viscosityOverride: viscosityOverride || null, yearFrom: yearFrom ? Number(yearFrom) : null, yearTo: yearTo ? Number(yearTo) : null, engineCode: engineCode || null, sourceName: sourceName || null, sourceUrl: sourceUrl || null, isVerified: false }, create: { productId, carId, viscosityOverride: viscosityOverride || null, yearFrom: yearFrom ? Number(yearFrom) : null, yearTo: yearTo ? Number(yearTo) : null, engineCode: engineCode || null, sourceName: sourceName || null, sourceUrl: sourceUrl || null, isVerified: false } });
+    imported += 1;
+  }
+  return { ...done(), message: `${imported.toLocaleString("fa-IR")} رابطه وارد شد؛ برای انتشار باید تأیید شود.` };
+}
+
+export async function bulkOptimizeMediaAction(formData: FormData): Promise<ActionResult> {
+  await admin();
+  const ids = text(formData.get("ids")).split(",").map((value) => value.trim()).filter(Boolean);
+  if (!ids.length) return { success: false, message: "رسانه‌ای انتخاب نشده است." };
+  await prisma.mediaAsset.updateMany({ where: { id: { in: ids }, mimeType: { startsWith: "image/" } }, data: { optimizationStatus: "QUEUED" } });
+  return { ...done(), message: `${ids.length.toLocaleString("fa-IR")} رسانه برای بهینه‌سازی صف شد.` };
+}
+
+export async function recalculateMediaUsageAction(): Promise<ActionResult> {
+  await admin();
+  const media = await prisma.mediaAsset.findMany({ select: { id: true, url: true } });
+  for (const asset of media) {
+    const [products, categories, brands, cars, posts, pages, blocks] = await Promise.all([
+      prisma.product.count({ where: { imageUrl: asset.url } }),
+      prisma.category.count({ where: { imageUrl: asset.url } }),
+      prisma.brand.count({ where: { imageUrl: asset.url } }),
+      prisma.car.count({ where: { imageUrl: asset.url } }),
+      prisma.blogPost.count({ where: { coverImage: asset.url } }),
+      prisma.managedPage.count({ where: { shareImageUrl: asset.url } }),
+      prisma.homepageBlock.count({ where: { imageUrl: asset.url } }),
+    ]);
+    await prisma.mediaAsset.update({ where: { id: asset.id }, data: { usageCount: products + categories + brands + cars + posts + pages + blocks } });
+  }
+  return { ...done(), message: `${media.length.toLocaleString("fa-IR")} رسانه بررسی و شمارش استفاده به‌روزرسانی شد.` };
+}
+
+export async function deleteMediaAction(formData: FormData): Promise<ActionResult> {
+  const { userId } = await admin();
+  const id = text(formData.get("id"));
+  if (!id) return { success: false, message: "رسانه نامعتبر است." };
+  const media = await prisma.mediaAsset.findUnique({ where: { id } });
+  if (!media) return { success: false, message: "رسانه پیدا نشد." };
+  if (media.usageCount > 0) return { success: false, message: "این رسانه در صفحات فروشگاه استفاده شده و قابل حذف نیست." };
+  await prisma.mediaAsset.delete({ where: { id } });
+  await createAuditLog({ actorUserId: userId, targetType: "media_asset", targetId: id, action: "delete", summary: "رسانه حذف شد." });
+  return done();
+}
+
 export async function saveCategoryGuideAction(formData: FormData): Promise<ActionResult> { await admin(); const id = text(formData.get("id")); if (!id) return { success: false, message: "دسته نامعتبر است." }; await prisma.category.update({ where: { id }, data: { parentId: text(formData.get("parentId")) || null, guideTable: json(formData.get("guideTable"), []), relatedArticleIds: text(formData.get("relatedArticleIds")).split(",").map((v) => v.trim()).filter(Boolean), sectionSettings: json(formData.get("sectionSettings"), {}) } }); return done(); }
 export async function saveBrandContentAction(formData: FormData): Promise<ActionResult> { await admin(); const id = text(formData.get("id")); if (!id) return { success: false, message: "برند نامعتبر است." }; await prisma.brand.update({ where: { id }, data: { nameEn: text(formData.get("nameEn")) || null, countryOfOrigin: text(formData.get("countryOfOrigin")) || null, manufacturerInfo: text(formData.get("manufacturerInfo")) || null, topContent: text(formData.get("topContent")) || null, bottomContent: text(formData.get("bottomContent")) || null, representationCertificates: json(formData.get("representationCertificates"), []), certificateDescription: text(formData.get("certificateDescription")) || null, seoTitle: text(formData.get("seoTitle")) || null, seoDescription: text(formData.get("seoDescription")) || null, h1: text(formData.get("h1")) || null, canonicalUrl: text(formData.get("canonicalUrl")) || null, noIndex: formData.get("noIndex") === "on" } }); return done(); }
 export async function saveCarContentAction(formData: FormData): Promise<ActionResult> { await admin(); const id = text(formData.get("id")); if (!id) return { success: false, message: "خودرو نامعتبر است." }; await prisma.car.update({ where: { id }, data: { seoTitle: text(formData.get("seoTitle")) || null, seoDescription: text(formData.get("seoDescription")) || null, h1: text(formData.get("h1")) || null, canonicalUrl: text(formData.get("canonicalUrl")) || null, topContent: text(formData.get("topContent")) || null, bottomContent: text(formData.get("bottomContent")) || null, technicalSource: text(formData.get("technicalSource")) || null, technicalSpecs: json(formData.get("technicalSpecs"), {}), faqItems: json(formData.get("faqItems"), []), customSchemaJson: text(formData.get("customSchemaJson")) || null, noIndex: formData.get("noIndex") === "on" } }); return done(); }

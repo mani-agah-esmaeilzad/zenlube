@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 
 export async function getPhase2TabData() {
-  const [products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts] = await Promise.all([
+  const [products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities] = await Promise.all([
     prisma.product.findMany({ orderBy: { updatedAt: "desc" }, take: 80, select: { id: true, name: true, slug: true, price: true, stock: true } }),
     prisma.productAttributeDefinition.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }], include: { options: true, _count: { select: { values: true } } } }),
     prisma.productReview.findMany({ orderBy: { createdAt: "desc" }, take: 80, include: { product: { select: { name: true, slug: true } } } }),
@@ -10,12 +10,13 @@ export async function getPhase2TabData() {
     prisma.mediaAsset.findMany({ orderBy: { createdAt: "desc" }, take: 80 }),
     prisma.productRecommendationRule.findMany({ orderBy: [{ priority: "desc" }, { createdAt: "desc" }] }),
     prisma.productVariant.findMany({ orderBy: [{ productId: "asc" }, { displayOrder: "asc" }], take: 120, include: { product: { select: { name: true, slug: true } } } }),
-    prisma.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, slug: true } }),
+    prisma.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, slug: true, parentId: true, guideTable: true, relatedArticleIds: true } }),
     prisma.brand.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, slug: true } }),
     prisma.car.findMany({ orderBy: [{ manufacturer: "asc" }, { model: "asc" }], take: 200, select: { id: true, manufacturer: true, model: true, slug: true } }),
     prisma.blogPost.findMany({ orderBy: { updatedAt: "desc" }, take: 80, select: { id: true, title: true, slug: true, authorBoxEnabled: true } }),
+    prisma.productCar.findMany({ orderBy: { createdAt: "desc" }, take: 120, include: { product: { select: { name: true, slug: true } }, car: { select: { manufacturer: true, model: true, slug: true } } } }),
   ]);
-  return { products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts };
+  return { products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities };
 }
 
 export async function getProductRecommendationData(productId: string) {

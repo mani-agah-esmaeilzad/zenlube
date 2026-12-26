@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { LogoMark } from "@/components/layout/logo-mark";
 import { getAllCategoriesLite } from "@/lib/data";
+import { getNavigationConfig, getStoreInfo } from "@/lib/site-settings";
 
 const ENAMAD_ID = "676134";
 const ENAMAD_CODE = "CIEFXVKystVwcAFxMw9PAkoXuIW996ra";
@@ -54,8 +55,8 @@ const baseFooterGroups = [
 ];
 
 export async function SiteFooter() {
-  const categories = await getAllCategoriesLite().catch(() => []);
-  const footerGroups = [
+  const [categories, storeInfo, navigation] = await Promise.all([getAllCategoriesLite().catch(() => []), getStoreInfo(), getNavigationConfig()]);
+  const defaultFooterGroups = [
     ...baseFooterGroups,
     ...(categories.length
       ? [
@@ -66,6 +67,7 @@ export async function SiteFooter() {
         ]
       : []),
   ];
+  const footerGroups = navigation.footerGroups?.length ? navigation.footerGroups.map((group) => ({ title: group.title, links: group.links.filter((link) => link.visible !== false).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map((link) => [link.label, link.href] as [string, string]) })) : defaultFooterGroups;
 
   return (
     <footer className="mt-10 md:mt-14 lg:mt-16">
@@ -93,8 +95,8 @@ export async function SiteFooter() {
               ۰۹۱۹۰۸۱۰۹۱۰
             </Link>
           </div>
-          <p className="mt-3 max-w-lg text-xs leading-6 text-white/66">
-            محصولات مصرفی خودرو با تضمین اصالت و انتخاب فنی دقیق.
+            <p className="mt-3 max-w-lg text-xs leading-6 text-white/66">
+            {storeInfo.description || "محصولات مصرفی خودرو با تضمین اصالت و انتخاب فنی دقیق."}
           </p>
           <nav className="mt-5 grid grid-cols-2 border-t border-white/10 text-xs font-semibold text-white/72">
             {mobileFooterLinks.map(([label, href]) => (
@@ -121,9 +123,9 @@ export async function SiteFooter() {
               فروشگاه تخصصی روغن موتور، فیلتر و لوازم مصرفی خودرو با تمرکز روی اصالت کالا، انتخاب فنی دقیق و ارسال سریع.
             </p>
             <div className="mt-5 space-y-2 text-sm font-medium text-white/82">
-              <p>پشتیبانی: 09190810910</p>
-              <p>ایمیل: support@oilbar.ir</p>
-              <p>البرز، کرج، عظیمیه، پاسداران غربی، بین نیک‌نژادی و غلامی</p>
+              <p>پشتیبانی: {storeInfo.supportPhone || storeInfo.phone || "09190810910"}</p>
+              <p>ایمیل: {storeInfo.email || "support@oilbar.ir"}</p>
+              <p>{[storeInfo.province, storeInfo.city, storeInfo.address].filter(Boolean).join("، ") || "البرز، کرج، عظیمیه، پاسداران غربی، بین نیک‌نژادی و غلامی"}</p>
             </div>
           </div>
 

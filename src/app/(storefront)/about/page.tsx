@@ -1,2 +1,3 @@
 export const metadata = { title: "درباره Oilbar" };
-export default function AboutPage() { return <div className="container-zen py-8" dir="rtl"><article className="mx-auto max-w-3xl admin-panel p-7 leading-8"><h1 className="text-3xl font-black">درباره Oilbar</h1><p className="mt-5">Oilbar فروشگاه تخصصی روغن موتور، مکمل سوخت و محصولات نگهداری خودرو است. اطلاعات فنی محصولات و سازگاری خودروها با دقت بررسی می‌شود و تصمیم نهایی خرید همیشه در اختیار شماست.</p></article></div>; }
+import { ManagedInfoPage } from "@/components/content/managed-info-page";
+export default function AboutPage() { return <ManagedInfoPage pageKey="/about" fallbackTitle="درباره Oilbar" fallbackText="Oilbar فروشگاه تخصصی روغن موتور، مکمل سوخت و محصولات نگهداری خودرو است." />; }

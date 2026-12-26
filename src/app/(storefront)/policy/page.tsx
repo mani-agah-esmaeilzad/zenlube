@@ -2,12 +2,16 @@ import Link from "next/link";
 
 import { StorefrontPageIntro } from "@/components/ui/storefront-page-intro";
 import { buildPageMetadata } from "@/lib/seo";
+import { ManagedPageSections } from "@/components/content/managed-page-sections";
+import { applyManagedPageMetadata } from "@/lib/managed-page";
 
-export const metadata = buildPageMetadata({ title: "حریم خصوصی مشتریان | اویل‌بار", description: "اطلاعات مربوط به حریم خصوصی، نگهداری اطلاعات حساب و استفاده از داده‌های مشتریان در فروشگاه اویل‌بار.", pathname: "/policy" });
+const fallbackMetadata = buildPageMetadata({ title: "حریم خصوصی مشتریان | اویل‌بار", description: "اطلاعات مربوط به حریم خصوصی، نگهداری اطلاعات حساب و استفاده از داده‌های مشتریان در فروشگاه اویل‌بار.", pathname: "/policy" });
+export async function generateMetadata() { return applyManagedPageMetadata("/policy", fallbackMetadata); }
 
 export default function PolicyPage() {
   return (
     <div className="container-zen space-y-6 py-5 sm:py-6 md:space-y-8 md:py-8">
+      <ManagedPageSections pageKey="/policy" position="top" />
       <StorefrontPageIntro
         compact
         description="نحوهٔ نگهداری و استفاده از اطلاعاتی که برای ثبت حساب و پردازش سفارش وارد می‌کنید."
@@ -27,6 +31,7 @@ export default function PolicyPage() {
           ارتباط با پشتیبانی
         </Link>
       </article>
+      <ManagedPageSections pageKey="/policy" position="bottom" />
     </div>
   );
 }

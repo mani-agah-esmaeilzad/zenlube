@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { formatCatalogPrice } from "@/lib/utils";
 
 type ComparisonProduct = {
@@ -85,9 +86,13 @@ function formatNumeric(value: number | null | string) {
 }
 
 export function ProductComparisonBoard({ products }: ProductComparisonBoardProps) {
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const searchParams = useSearchParams();
+  const initialAdd = searchParams.get("add");
+  const initialIds = (searchParams.get("ids") || "").split(",").filter((id) => products.some((product) => product.id === id)).slice(0, 3);
+  const [selectedIds, setSelectedIds] = useState<string[]>(initialIds.length ? initialIds : initialAdd && products.some((product) => product.id === initialAdd) ? [initialAdd] : []);
   const [search, setSearch] = useState("");
   const [highlight, setHighlight] = useState<(typeof highlightRows)[number]["key"]>("viscosity");
+  const [differencesOnly, setDifferencesOnly] = useState(false);
   const [pendingSelection, setPendingSelection] = useState("");
 
   const filteredProducts = useMemo(() => {
@@ -107,6 +112,9 @@ export function ProductComparisonBoard({ products }: ProductComparisonBoardProps
   const selectedProducts = selectedIds
     .map((id) => products.find((product) => product.id === id))
     .filter((product): product is ComparisonProduct => Boolean(product));
+  const visibleRows = differencesOnly
+    ? comparisonRows.filter((row) => new Set(selectedProducts.map((product) => row.render(product))).size > 1)
+    : comparisonRows;
 
   const handleAddProduct = () => {
     if (!pendingSelection || selectedIds.includes(pendingSelection)) {
@@ -135,6 +143,8 @@ export function ProductComparisonBoard({ products }: ProductComparisonBoardProps
   const handleRemove = (id: string) => {
     setSelectedIds((ids) => ids.filter((item) => item !== id));
   };
+
+  const shareUrl = selectedProducts.length ? `/compare?ids=${selectedProducts.map((product) => product.id).join(",")}` : "/compare";
 
   return (
     <div className="space-y-6">
@@ -196,6 +206,8 @@ export function ProductComparisonBoard({ products }: ProductComparisonBoardProps
 
         {selectedProducts.length ? (
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#667085]">
+            <button type="button" className="btn-secondary !min-h-9 px-3 text-xs" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}${shareUrl}`); }}>کپی لینک مقایسه</button>
+            <label className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#E7E8EE] px-3 font-bold"><input type="checkbox" checked={differencesOnly} onChange={(event) => setDifferencesOnly(event.target.checked)} /> فقط تفاوت‌ها</label>
             {selectedProducts.map((product) => (
               <button
                 key={product.id}
@@ -243,7 +255,7 @@ export function ProductComparisonBoard({ products }: ProductComparisonBoardProps
                 </div>
 
                 <dl className="mt-4 divide-y divide-[#E7E8EE] border-y border-[#E7E8EE]">
-                  {comparisonRows.map((row) => (
+                  {visibleRows.map((row) => (
                     <div
                       key={row.key}
                       className={`grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-2 py-3 ${row.key === highlight ? "bg-[#FFF8E8]" : ""}`}
@@ -272,7 +284,7 @@ export function ProductComparisonBoard({ products }: ProductComparisonBoardProps
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E7E8EE]">
-                {comparisonRows.map((row) => (
+                {visibleRows.map((row) => (
                   <tr
                     key={row.key}
                     className={row.key === highlight ? "bg-[#FFF8E8]" : "bg-transparent"}

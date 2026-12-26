@@ -93,7 +93,10 @@ const tabs = [
   { id: "catalog-vehicles", label: "SEO خودروها", description: "SEO، منبع و مشخصات صفحات خودرو را مدیریت کنید.", icon: CarIcon },
   { id: "catalog-comparison", label: "مقایسه خودرو", description: "فیلدها و خودروهای قابل مقایسه را با پیش‌نمایش مدیریت کنید.", icon: CarIcon },
   { id: "catalog-articles", label: "قابلیت‌های مقاله", description: "TOC، زمان مطالعه، progress و تنظیمات مقاله را کنترل کنید.", icon: FileTextIcon },
-  { id: "phase3", label: "ابزارهای فروش و محتوا", description: "فروش عمده، شعب، روابط محتوا، جستجو، تماس و ابزارهای خودرو را مدیریت کنید.", icon: SparklesIcon },
+  { id: "content-management", label: "مدیریت محتوا", description: "صفحات سایت، شعب و محتوای مرتبط را مدیریت کنید.", icon: FileTextIcon },
+  { id: "sales-communications", label: "فروش و ارتباطات", description: "درخواست‌های عمده، پیام‌های تماس و دکمه‌های ارتباطی را مدیریت کنید.", icon: MessageIcon },
+  { id: "search-management", label: "مدیریت جستجو", description: "مترادف‌ها و تنظیمات جستجوی فروشگاه را کنترل کنید.", icon: SlidersIcon },
+  { id: "store-tools", label: "ابزارهای فروشگاه", description: "ماشین‌حساب روغن و مقایسه محصولات را مدیریت کنید.", icon: WrenchIcon },
   {
     id: "profit",
     label: "سود و بهای خرید",
@@ -377,9 +380,10 @@ async function renderActiveTab(
       const initialSection = ({ "catalog-variants": "variants", "catalog-groups": "grouping", "catalog-attributes": "attributes", "catalog-compatibility": "compatibility", "catalog-recommendations": "recommendations", "catalog-interactions": "reviews", "catalog-policies": "policies", "catalog-media": "media", "catalog-filters": "filters", "catalog-guides": "categories", "catalog-brands": "brands", "catalog-vehicles": "cars", "catalog-comparison": "comparison", "catalog-articles": "articles" } as Record<string, string>)[activeTab] ?? "variants";
       return <Phase2CatalogTab data={data} initialSection={initialSection} />;
     }
-    case "phase3": {
+    case "content-management": case "sales-communications": case "search-management": case "store-tools": {
       const data = await getPhase3AdminData();
-      return <Phase3Tab data={data} />;
+      const section = activeTab === "content-management" ? "content" : activeTab === "sales-communications" ? "sales" : activeTab === "search-management" ? "search" : activeTab === "store-tools" ? "tools" : "all";
+      return <Phase3Tab data={data} section={section} />;
     }
     case "offers": {
       const data = await getSpecialOffersTabData();

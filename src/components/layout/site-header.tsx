@@ -10,6 +10,7 @@ import { MobileSearch } from "@/components/layout/mobile-search";
 import { SearchAutocompleteForm } from "@/components/layout/search-autocomplete-form";
 import { getHeaderCategories } from "@/lib/data";
 import { getAppSession } from "@/lib/session";
+import { getNavigationConfig, getStoreInfo } from "@/lib/site-settings";
 
 type NavLink = {
   href: string;
@@ -18,19 +19,24 @@ type NavLink = {
 };
 
 export async function SiteHeader() {
-  const [categories, rawSession] = await Promise.all([
+  const [categories, rawSession, storeInfo, navigation] = await Promise.all([
     getHeaderCategories().catch(() => []),
     getAppSession(),
+    getStoreInfo(),
+    getNavigationConfig(),
   ]);
-  const isAuthenticated = Boolean((rawSession as { user?: { id?: string } } | null)?.user?.id);
+  // Guest shoppers have a silent account for their cart but haven't signed in yet.
+  const sessionUser = (rawSession as { user?: { id?: string; isGuest?: boolean } } | null)?.user;
+  const isAuthenticated = Boolean(sessionUser?.id && !sessionUser.isGuest);
   const accountHref = isAuthenticated ? "/account" : "/sign-in";
 
-  const links: NavLink[] = [
+  const defaultLinks: NavLink[] = [
     { href: "/products", label: "محصولات" },
     { href: "/brands", label: "برندها" },
     { href: "/cars", label: "براساس خودرو" },
     { href: "/blog", label: "راهنما" },
   ];
+  const links: NavLink[] = (navigation.header?.length ? navigation.header.filter((item) => item.visible !== false).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map((item) => ({ label: item.label, href: item.href })) : defaultLinks);
 
   const searchSuggestions = categories.slice(0, 4).map((category) => category.name);
 
@@ -46,7 +52,7 @@ export async function SiteHeader() {
           </div>
           <div className="flex items-center gap-3 text-white/80">
             <HeadsetIcon className="h-3.5 w-3.5 text-primary-accent" />
-            <span>پشتیبانی: ۰۹۱۹۰۸۱۰۹۱۰</span>
+            <span>پشتیبانی: {storeInfo.supportPhone || storeInfo.phone || "۰۹۱۹۰۸۱۰۹۱۰"}</span>
           </div>
         </div>
       </div>

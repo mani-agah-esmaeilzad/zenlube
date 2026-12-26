@@ -33,6 +33,10 @@ export type SeoConfig = {
   shippingPolicy?: Record<string, unknown>;
   returnPolicy?: Record<string, unknown>;
 };
+export type NavigationConfig = {
+  header?: Array<{ label: string; href: string; visible?: boolean; sortOrder?: number }>;
+  footerGroups?: Array<{ title: string; links: Array<{ label: string; href: string; visible?: boolean; sortOrder?: number }> }>;
+};
 
 const defaults: Record<string, string> = {
   "seo.robots": "User-agent: *\nAllow: /\nAllow: /api/torob/products\nDisallow: /api/\nSitemap: https://www.oilbar.ir/sitemap.xml",
@@ -40,6 +44,7 @@ const defaults: Record<string, string> = {
   "seo.config": JSON.stringify({ enabled: true, includeProducts: true, includeCategories: true, includeBrands: true, includeArticles: true, includeCars: true, structuredDataEnabled: true }),
   "store.info": JSON.stringify({ nameFa: "اویل‌بار", nameEn: "Oilbar", socialLinks: [] }),
   "tracking.config": JSON.stringify({ enabled: false, head: "", bodyStart: "", bodyEnd: "" }),
+  "navigation.config": JSON.stringify({}),
 };
 
 export async function getSiteSetting(key: string) {
@@ -73,4 +78,8 @@ export async function getStoreInfo() {
 
 export async function getSeoConfig() {
   return getJsonSiteSetting<SeoConfig>("seo.config", { enabled: true, includeProducts: true, includeCategories: true, includeBrands: true, includeArticles: true, includeCars: true, structuredDataEnabled: true });
+}
+
+export async function getNavigationConfig() {
+  return getJsonSiteSetting<NavigationConfig>("navigation.config", {});
 }

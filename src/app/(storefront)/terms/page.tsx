@@ -2,12 +2,16 @@ import Link from "next/link";
 
 import { StorefrontPageIntro } from "@/components/ui/storefront-page-intro";
 import { buildPageMetadata } from "@/lib/seo";
+import { ManagedPageSections } from "@/components/content/managed-page-sections";
+import { applyManagedPageMetadata } from "@/lib/managed-page";
 
-export const metadata = buildPageMetadata({ title: "قوانین و شرایط استفاده | اویل‌بار", description: "قوانین استفاده از خدمات فروشگاه اویل‌بار و مسئولیت‌های کاربران را پیش از خرید مطالعه کنید.", pathname: "/terms" });
+const fallbackMetadata = buildPageMetadata({ title: "قوانین و شرایط استفاده | اویل‌بار", description: "قوانین استفاده از خدمات فروشگاه اویل‌بار و مسئولیت‌های کاربران را پیش از خرید مطالعه کنید.", pathname: "/terms" });
+export async function generateMetadata() { return applyManagedPageMetadata("/terms", fallbackMetadata); }
 
 export default function TermsPage() {
   return (
     <div className="container-zen space-y-6 py-5 sm:py-6 md:space-y-8 md:py-8">
+      <ManagedPageSections pageKey="/terms" position="top" />
       <StorefrontPageIntro
         compact
         description="خلاصهٔ قواعد استفاده از خدمات Oilbar برای خرید، پرداخت و پیگیری سفارش."
@@ -28,6 +32,7 @@ export default function TermsPage() {
           پرسش از پشتیبانی
         </Link>
       </article>
+      <ManagedPageSections pageKey="/terms" position="bottom" />
     </div>
   );
 }

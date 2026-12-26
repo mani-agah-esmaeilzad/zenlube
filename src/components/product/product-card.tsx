@@ -6,6 +6,7 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { formatProductCardPrice, getProductCardContent } from "@/lib/product-card-content";
 import { resolveProductPricing } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
+import { CompareButton } from "@/components/product/compare-button";
 import type { ProductWithRelations } from "@/types/catalog";
 
 type ProductCardProps = {
@@ -99,6 +100,7 @@ export function ProductCard({ product, priority = false }: ProductCardProps) {
             <path d="m15 18-6-6 6-6" />
           </svg>
         </Link>
+        <CompareButton productId={product.id} />
         {isAvailable ? (
           <div className="min-w-0 text-left" data-product-price>
             {pricing.hasDiscount ? (

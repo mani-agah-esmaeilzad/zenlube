@@ -25,6 +25,8 @@ import {
 import { applyManagedPageMetadata } from "@/lib/managed-page";
 import { getSchemaPageConfig } from "@/lib/schema-config";
 import { sanitizeManagedHtml } from "@/lib/managed-page";
+import { getRelatedContent } from "@/lib/phase3";
+import { RelatedContentBlock } from "@/components/content/related-content-block";
 
 type CarPageProps = {
   params: Promise<{ slug: string }>;
@@ -69,9 +71,10 @@ export default async function CarDetailPage({ params }: CarPageProps) {
   if (!car) notFound();
 
   const recommendedProducts = car.productMappings.map((mapping) => mapping.product);
-  const [siblings, relatedPosts] = await Promise.all([
+  const [siblings, relatedPosts, managedRelations] = await Promise.all([
     getSiblingCars(car.manufacturer, car.slug, 4),
     getRelatedBlogPostsForCar(car.manufacturer, car.model, 3),
+    getRelatedContent("CAR", car.id),
   ]);
   const title = car.h1?.trim() || `${car.manufacturer} ${car.model}${car.generation ? ` ${car.generation}` : ""}`;
   const schemaConfig = await getSchemaPageConfig("VEHICLE", `/cars/${car.slug}`);
@@ -298,6 +301,7 @@ export default async function CarDetailPage({ params }: CarPageProps) {
           </div>
         </section>
       )}
+      <RelatedContentBlock items={managedRelations} title={`راهنما و محتوای مرتبط با ${title}`} />
 
       {siblings.length > 0 && (
         <section className="space-y-5">

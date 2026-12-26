@@ -17,6 +17,8 @@ import { applyManagedPageMetadata } from "@/lib/managed-page";
 import { getSchemaPageConfig } from "@/lib/schema-config";
 import { StructuredData } from "@/components/seo/structured-data";
 import { buildFaqStructuredData } from "@/lib/seo";
+import { getRelatedContent } from "@/lib/phase3";
+import { RelatedContentBlock } from "@/components/content/related-content-block";
 
 type BrandPageProps = {
   params: Promise<{ slug: string }>;
@@ -61,9 +63,10 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
 
   if (!brandLanding) notFound();
 
-  const [productsResult, relatedArticles] = await Promise.all([
+  const [productsResult, relatedArticles, managedRelations] = await Promise.all([
     productsPromise,
     getRelatedBrandArticles(brandLanding.brand.slug, brandLanding.brand.name),
+    getRelatedContent("BRAND", brandLanding.brand.id),
   ]);
 
   const { brand, categorySummaries, availableCount, unavailableCount } = brandLanding;
@@ -215,6 +218,7 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
           </div>
         </section>
       ) : null}
+      <RelatedContentBlock items={managedRelations} title={`محتوای مرتبط با برند ${brand.name}`} />
       <ManagedPageSections pageKey={`/brands/${brand.slug}`} />
     </div>
   );

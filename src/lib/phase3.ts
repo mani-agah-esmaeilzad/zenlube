@@ -29,6 +29,32 @@ export function validatePublicText(value: unknown, max = 5000) {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
 }
 
+export type PackageCandidate = { id: string; name: string; volumeLit: number; price: number; stock: number };
+export type PackageCombination = { items: Array<PackageCandidate & { quantity: number }>; purchasedLiters: number; excessLiters: number; totalCost: number };
+export function calculatePackageCombination(requiredLiters: number, candidates: PackageCandidate[], strategy: "lowest_cost" | "minimum_excess" = "minimum_excess"): PackageCombination | null {
+  if (!Number.isFinite(requiredLiters) || requiredLiters <= 0) return null;
+  const valid = candidates.filter((item) => item.volumeLit > 0 && item.price > 0 && item.stock > 0).slice(0, 8);
+  let best: PackageCombination | null = null;
+  const visit = (index: number, items: Array<PackageCandidate & { quantity: number }>, purchasedLiters: number, totalCost: number) => {
+    if (purchasedLiters >= requiredLiters) {
+      const current: PackageCombination = { items: items.filter((item) => item.quantity > 0), purchasedLiters, excessLiters: purchasedLiters - requiredLiters, totalCost };
+      const better = !best || (strategy === "lowest_cost"
+        ? current.totalCost < best.totalCost || current.totalCost === best.totalCost && current.excessLiters < best.excessLiters
+        : current.excessLiters < best.excessLiters || current.excessLiters === best.excessLiters && current.totalCost < best.totalCost);
+      if (better) best = current;
+      return;
+    }
+    if (index >= valid.length || items.length > 8) return;
+    const candidate = valid[index];
+    const max = Math.min(candidate.stock, Math.ceil((requiredLiters - purchasedLiters) / candidate.volumeLit) + 2);
+    for (let quantity = 0; quantity <= max; quantity += 1) {
+      visit(index + 1, [...items, { ...candidate, quantity }], purchasedLiters + quantity * candidate.volumeLit, totalCost + quantity * candidate.price);
+    }
+  };
+  visit(0, [], 0, 0);
+  return best;
+}
+
 export async function getPublishedBranch(slug: string) {
   return prisma.branch.findFirst({ where: { slug, isPublished: true } });
 }
@@ -58,6 +84,15 @@ export async function getRelatedContent(sourceType: RelatedSource, sourceId: str
     } else if (row.targetType === "CAR") {
       const item = await prisma.car.findFirst({ where: { id: row.targetId, isActive: true }, select: { id: true, manufacturer: true, model: true, slug: true } });
       if (item) result.push({ id: item.id, type: row.targetType, title: `${item.manufacturer} ${item.model}`, slug: `/cars/${item.slug}`, description: row.description });
+    } else if (row.targetType === "BRAND") {
+      const item = await prisma.brand.findFirst({ where: { id: row.targetId }, select: { id: true, name: true, slug: true, description: true } });
+      if (item) result.push({ id: item.id, type: row.targetType, title: item.name, slug: `/brands/${item.slug}`, description: row.description ?? item.description });
+    } else if (row.targetType === "CATEGORY") {
+      const item = await prisma.category.findFirst({ where: { id: row.targetId }, select: { id: true, name: true, slug: true, description: true } });
+      if (item) result.push({ id: item.id, type: row.targetType, title: item.name, slug: `/categories/${item.slug}`, description: row.description ?? item.description });
+    } else if (row.targetType === "PAGE") {
+      const item = await prisma.managedPage.findFirst({ where: { id: row.targetId }, select: { id: true, title: true, slug: true, description: true, pageKey: true } });
+      if (item) result.push({ id: item.id, type: row.targetType, title: item.title || item.pageKey, slug: item.slug || item.pageKey, description: row.description ?? item.description });
     }
     if (result.length >= (row.maxItems || 6)) break;
   }
@@ -71,7 +106,7 @@ export async function getOilCalculatorResult(carId: string) {
     where: { stock: { gt: 0 }, price: { gt: 0 }, ...(car.viscosity ? { viscosity: { contains: car.viscosity, mode: "insensitive" } } : {}) },
     orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
     take: 12,
-    select: { id: true, name: true, slug: true, packagingSizeLit: true, imageUrl: true, price: true },
+    select: { id: true, name: true, slug: true, packagingSizeLit: true, imageUrl: true, price: true, stock: true },
   });
   return { car, products, message: null };
 }

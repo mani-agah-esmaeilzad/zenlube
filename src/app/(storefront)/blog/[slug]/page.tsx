@@ -14,6 +14,8 @@ import { applyManagedPageMetadata } from "@/lib/managed-page";
 import prisma from "@/lib/prisma";
 import { calculateReadingMinutes, extractArticleHeadings } from "@/lib/article-features";
 import { ArticleToc, AuthorBox, ReadingProgress } from "@/components/blog/article-features";
+import { getRelatedContent } from "@/lib/phase3";
+import { RelatedContentBlock } from "@/components/content/related-content-block";
 
 type BlogPostPageProps = {
   params: Promise<{ slug: string }>;
@@ -65,6 +67,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   ).slice(0, 6);
   const articleFeatures = await prisma.articleFeatureSetting.findUnique({ where: { id: "default" } });
   const headings = extractArticleHeadings(post.content);
+  const managedRelations = "id" in post ? await getRelatedContent("BLOG", post.id) : [];
 
   return (
     <div className="container-zen py-5 sm:py-6 md:py-8">
@@ -202,6 +205,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             </div>
           </section>
         ) : null}
+        <RelatedContentBlock items={managedRelations} title="محتوای مرتبط با این مقاله" />
         <ManagedPageSections pageKey={`/blog/${post.slug}`} />
       </div>
     </div>

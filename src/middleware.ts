@@ -44,7 +44,7 @@ function escapeHtml(value: unknown, fallback: string) {
 
 export async function middleware(request: NextRequest) {
   if (request.nextUrl.pathname === "/products/compare" || request.nextUrl.pathname === "/products/compare/") {
-    return NextResponse.redirect(new URL(`/compare${request.nextUrl.search}`, request.url), 301);
+    return NextResponse.redirect(new URL(`/compare${request.nextUrl.search}`, "https://www.oilbar.ir"), 301);
   }
   if (request.nextUrl.pathname === "/products" || request.nextUrl.pathname === "/products/") {
     const brand = request.nextUrl.searchParams.get("brand")?.trim().toLowerCase();

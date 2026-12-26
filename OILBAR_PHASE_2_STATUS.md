@@ -21,7 +21,7 @@
 | ۳۵ URL خودرو | ✅ previousSlugs | ✅ تغییر slug و 301 خودکار | ✅ slug conflict در فرم CRUD | ✅ canonical/sitemap از slug فعلی | ✅ | ✅ |
 | ۳۶ SEO خودرو | ✅ SEO/H1/canonical/noindex/content | ✅ metadata و schema | ✅ | ✅ | ✅ | ✅ |
 | ۳۷ موتور پیشنهاد خودرو | ✅ requirements/isVerified | ✅ matcher برای viscosity/API/ACEA/approval/engine/year/fuel/application | ✅ ثبت rule و نتیجهٔ سازگاری | ⚠️ اتصال کامل همهٔ صفحات به preview توضیحی نیازمند تکمیل UI است | ✅ fixtureهای matcher | ✅ |
-| ۳۸ مقایسه خودرو | ✅ technicalSpecs | ⚠️ مدل مقایسهٔ مستقل وجود ندارد | ⚠️ صفحه/سازندهٔ comparison builder مستقل هنوز لازم است | ✅ notebook فعلی | ⚠️ | ✅ فعلی، ناقص نسبت به scope |
+| ۳۸ مقایسه خودرو | ✅ technicalSpecs | ✅ endpoint/page مقایسهٔ سه خودرو | ⚠️ builder مستقل پنل برای تعریف فیلدها هنوز لازم است | ✅ صفحهٔ `/cars-compare` با انتخاب تا سه خودرو و جدول واکنش‌گرا | ✅ typecheck/build | ✅ |
 | ۳۹ شمارش واقعی | ✅ relationهای واقعی | ✅ queryهای count و visibility | ✅ اعداد پنل/کاتالوگ | ✅ شمارش‌های خودرو و محصول از relation | ✅ pagination/count regression | ✅ |
 | ۴۰ جست‌وجوی خودرو صفحه اصلی | ✅ hierarchy | ✅ انتخاب وابستهٔ فعلی | ⚠️ تنظیمات widget و انتخاب سال/موتور مستقل هنوز نیازمند تکمیل است | ✅ selector و لینک محصولات | ✅ smoke موجود | ✅ فعلی، ناقص نسبت به scope |
 | ۴۱ ویرایشگر مقاله | ✅ BlogPost/author/content | ✅ rich content و sanitizer | ⚠️ editor و کارت‌ها موجود؛ autosave/version/undo-redo کامل نیازمند ادامه است | ✅ TOC/cards/links | ✅ article feature tests | ✅ فعلی، ناقص نسبت به scope |
@@ -30,7 +30,7 @@
 
 ## انتشار و شواهد این دور
 
-- commit این دور: `a51d088` روی شاخهٔ `main`.
+- commitهای این دور: `a51d088`، `38e2261`، `6361b41` و `d17de4b` روی شاخهٔ `main`.
 - migration اعمال‌شده: `20261226060000_brand_vehicle_media_sections`؛ وضعیت Prisma در production: up to date (۳۹ migration).
 - backup: `/opt/oilbar-backups/phase2b-20261226023804` شامل `database.sql`، `.env`، پیکربندی nginx/systemd و آرشیو رسانه‌ها.
 - تست خودکار: ۲۳۱ تست، ۲۳۱ موفق؛ `tsc --noEmit` موفق؛ lint بدون error (۷ warning مربوط به img/unused موجود).
@@ -40,6 +40,6 @@
 
 ## مسیرهای پنل مدیریت
 
-`/admin?tab=catalog-media`، `catalog-variants`، `catalog-compatibility`، `catalog-interactions`، `catalog-policies`، `catalog-filters`، `catalog-guides`، `catalog-brands`، `catalog-vehicles` و `catalog-articles`.
+`/admin?tab=catalog-media`، `catalog-variants`، `catalog-compatibility`، `catalog-interactions`، `catalog-policies`، `catalog-filters`، `catalog-guides`، `catalog-brands`، `catalog-vehicles` و `catalog-articles`؛ مقایسهٔ خودرو در `/cars-compare`.
 
 موارد ⚠️ عمداً به‌عنوان «کامل» علامت نخورده‌اند؛ تکمیل آن‌ها نیازمند ادامهٔ کار مستقل است و دادهٔ فنی یا ادغام مخرب بدون تأیید مدیر انجام نشده است.

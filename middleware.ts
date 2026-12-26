@@ -38,7 +38,8 @@ export async function middleware(request: NextRequest) {
     } catch { /* do not block catalog if redirect lookup is unavailable */ }
   }
   if (request.nextUrl.pathname.startsWith("/admin")) return protectAdmin(request);
-  if (["/cars/compare", "/cars/compare/", "/products/compare", "/products/compare/"].includes(request.nextUrl.pathname)) return NextResponse.next();
+  if (request.nextUrl.pathname === "/products/compare" || request.nextUrl.pathname === "/products/compare/") return NextResponse.redirect(new URL(`/compare${request.nextUrl.search}`, request.url), 301);
+  if (request.nextUrl.pathname === "/cars/compare" || request.nextUrl.pathname === "/cars/compare/") return NextResponse.next();
 
   const routeMatch = request.nextUrl.pathname.match(/^\/(products|categories|brands|blog|cars|authors)\/([^/]+)\/?$/);
   if (routeMatch && !((routeMatch[1] === "cars" || routeMatch[1] === "products") && routeMatch[2] === "compare")) {

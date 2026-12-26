@@ -43,6 +43,12 @@ function escapeHtml(value: unknown, fallback: string) {
 }
 
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/products" || request.nextUrl.pathname === "/products/") {
+    const brand = request.nextUrl.searchParams.get("brand")?.trim().toLowerCase();
+    const hasMeaningfulFilter = ["category", "viscosity", "oilType", "volume", "minPrice", "maxPrice", "availability", "car", "q", "query"].some((key) => request.nextUrl.searchParams.has(key));
+    const knownBrands = new Set(["aidlube", "bareliz", "fosser", "zado", "xado", "zic", "aisin", "caspian", "woofer", "persia-sign", "behtam", "motosel", "castrol"]);
+    if (brand && knownBrands.has(brand) && !hasMeaningfulFilter) return NextResponse.redirect(new URL(`/brands/${encodeURIComponent(brand)}`, request.url), 301);
+  }
   const routeMatch = request.nextUrl.pathname.match(/^\/(products|categories|brands|blog|cars|authors)\/([^/]+)\/?$/);
   if (routeMatch) {
     const type = ({ products: "product", categories: "category", brands: "brand", blog: "article", cars: "car", authors: "author" } as const)[routeMatch[1] as "products" | "categories" | "brands" | "blog" | "cars" | "authors"];

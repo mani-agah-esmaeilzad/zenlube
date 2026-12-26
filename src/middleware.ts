@@ -22,7 +22,7 @@ async function adminMiddleware(request: NextRequest) {
     if (role === "ADMIN" && typeof adminExpiresAt === "number") {
       const now = Math.floor(Date.now() / 1000);
       if (adminExpiresAt < now) {
-        const expiredUrl = new URL("/sign-in", request.url);
+        const expiredUrl = new URL("/sign-in", appConfig.NEXT_PUBLIC_APP_URL);
         expiredUrl.searchParams.set("callbackUrl", request.nextUrl.pathname);
         expiredUrl.searchParams.set("reason", "admin-session-expired");
         return NextResponse.redirect(expiredUrl);
@@ -30,7 +30,7 @@ async function adminMiddleware(request: NextRequest) {
     }
 
     if (role !== "ADMIN") {
-      const signInUrl = new URL("/sign-in", request.url);
+      const signInUrl = new URL("/sign-in", appConfig.NEXT_PUBLIC_APP_URL);
       signInUrl.searchParams.set("callbackUrl", request.nextUrl.pathname);
       return NextResponse.redirect(signInUrl);
     }

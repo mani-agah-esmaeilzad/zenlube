@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getAppSession } from "./session";
+import { config } from "./config";
 
 export class AuthorizationError extends Error {
   constructor(message = "دسترسی مجاز نیست.") {
@@ -20,7 +21,7 @@ function extractUserId(session: AppSession) {
   return (session as { user?: { id?: string | null } } | null)?.user?.id ?? null;
 }
 
-export async function requireAdminUser({ redirectTo = "/sign-in?callbackUrl=/admin" } = {}) {
+export async function requireAdminUser({ redirectTo = `${config.NEXT_PUBLIC_APP_URL}/sign-in?callbackUrl=/admin` } = {}) {
   const session = await getAppSession();
   const role = extractRole(session);
 

@@ -43,6 +43,9 @@ function escapeHtml(value: unknown, fallback: string) {
 }
 
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname === "/products/compare" || request.nextUrl.pathname === "/products/compare/") {
+    return NextResponse.redirect(new URL(`/compare${request.nextUrl.search}`, request.url), 301);
+  }
   if (request.nextUrl.pathname === "/products" || request.nextUrl.pathname === "/products/") {
     const brand = request.nextUrl.searchParams.get("brand")?.trim().toLowerCase();
     const hasMeaningfulFilter = ["category", "viscosity", "oilType", "volume", "minPrice", "maxPrice", "availability", "car", "q", "query"].some((key) => request.nextUrl.searchParams.has(key));
@@ -50,7 +53,7 @@ export async function middleware(request: NextRequest) {
     if (brand && knownBrands.has(brand) && !hasMeaningfulFilter) return NextResponse.redirect(new URL(`/brands/${encodeURIComponent(brand)}`, "https://www.oilbar.ir"), 301);
   }
   const routeMatch = request.nextUrl.pathname.match(/^\/(products|categories|brands|blog|cars|authors)\/([^/]+)\/?$/);
-  if (routeMatch) {
+  if (routeMatch && !((routeMatch[1] === "products" || routeMatch[1] === "cars") && routeMatch[2] === "compare")) {
     const type = ({ products: "product", categories: "category", brands: "brand", blog: "article", cars: "car", authors: "author" } as const)[routeMatch[1] as "products" | "categories" | "brands" | "blog" | "cars" | "authors"];
     try {
       const check = await fetch(new URL(`/api/internal/route-exists?type=${type}&slug=${encodeURIComponent(routeMatch[2])}`, "http://127.0.0.1:3000"), { cache: "no-store" });

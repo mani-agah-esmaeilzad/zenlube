@@ -30,7 +30,7 @@
 
 ## انتشار و شواهد این دور
 
-- commitهای این دور: پس از تست نهایی در گزارش انتشار ثبت می‌شوند.
+- commitهای این دور: `37b3b55` (نه الزام و migrationها)، `f9742db` (redirect در middleware فعال).
 - migrationهای این دور: `20261226070000_product_grouping`، `20261226071000_vehicle_management_fields`، `20261226072000_vehicle_comparison_builder`، `20261226073000_article_drafts_versions`.
 - backup: `/opt/oilbar-backups/phase2b-20261226023804` شامل `database.sql`، `.env`، پیکربندی nginx/systemd و آرشیو رسانه‌ها.
 - تست خودکار: ۲۳۵ تست، ۲۳۵ موفق؛ `tsc --noEmit` موفق؛ build موفق؛ lint بدون error (warningهای img/unused موجود).
@@ -40,6 +40,6 @@
 
 ## مسیرهای پنل مدیریت
 
-`/admin?tab=catalog-media`، `catalog-variants`، `catalog-compatibility`، `catalog-interactions`، `catalog-policies`، `catalog-filters`، `catalog-guides`، `catalog-brands`، `catalog-vehicles` و `catalog-articles`؛ مقایسهٔ خودرو در `/cars-compare`.
+`/admin?tab=catalog-media`، `catalog-variants`، `catalog-groups`، `catalog-compatibility`، `catalog-interactions`، `catalog-policies`، `catalog-filters`، `catalog-guides`، `catalog-brands`، `catalog-vehicles`، `catalog-comparison` و `catalog-articles`؛ مقایسهٔ خودرو در `/cars-compare`.
 
 این نسخه گروه‌بندی را فقط پس از پیش‌نمایش و تأیید مدیر اعمال می‌کند و دادهٔ فنی خودرو را جعل نمی‌کند.

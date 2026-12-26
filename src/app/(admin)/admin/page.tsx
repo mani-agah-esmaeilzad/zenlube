@@ -54,6 +54,8 @@ import { NotFoundTab } from "@/components/admin/tabs/NotFoundTab";
 import { getProfitTabData } from "@/services/admin/profit";
 import { getPhase2TabData } from "@/services/admin/phase2";
 import { Phase2CatalogTab } from "@/components/admin/tabs/Phase2CatalogTab";
+import { Phase3Tab } from "@/components/admin/tabs/Phase3Tab";
+import { getPhase3AdminData } from "@/services/admin/phase3";
 
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
@@ -91,6 +93,7 @@ const tabs = [
   { id: "catalog-vehicles", label: "SEO خودروها", description: "SEO، منبع و مشخصات صفحات خودرو را مدیریت کنید.", icon: CarIcon },
   { id: "catalog-comparison", label: "مقایسه خودرو", description: "فیلدها و خودروهای قابل مقایسه را با پیش‌نمایش مدیریت کنید.", icon: CarIcon },
   { id: "catalog-articles", label: "قابلیت‌های مقاله", description: "TOC، زمان مطالعه، progress و تنظیمات مقاله را کنترل کنید.", icon: FileTextIcon },
+  { id: "phase3", label: "ابزارهای فروش و محتوا", description: "فروش عمده، شعب، روابط محتوا، جستجو، تماس و ابزارهای خودرو را مدیریت کنید.", icon: SparklesIcon },
   {
     id: "profit",
     label: "سود و بهای خرید",
@@ -373,6 +376,10 @@ async function renderActiveTab(
       const data = await getPhase2TabData({ query: typeof searchParams.query === "string" ? searchParams.query : null, page: typeof searchParams.page === "string" ? Number(searchParams.page) : 1 });
       const initialSection = ({ "catalog-variants": "variants", "catalog-groups": "grouping", "catalog-attributes": "attributes", "catalog-compatibility": "compatibility", "catalog-recommendations": "recommendations", "catalog-interactions": "reviews", "catalog-policies": "policies", "catalog-media": "media", "catalog-filters": "filters", "catalog-guides": "categories", "catalog-brands": "brands", "catalog-vehicles": "cars", "catalog-comparison": "comparison", "catalog-articles": "articles" } as Record<string, string>)[activeTab] ?? "variants";
       return <Phase2CatalogTab data={data} initialSection={initialSection} />;
+    }
+    case "phase3": {
+      const data = await getPhase3AdminData();
+      return <Phase3Tab data={data} />;
     }
     case "offers": {
       const data = await getSpecialOffersTabData();

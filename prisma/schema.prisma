@@ -415,17 +415,17 @@ enum ProductGroupStatus {
 }
 
 model ProductGroup {
-  id                String             @id @default(cuid())
+  id                String                  @id @default(cuid())
   name              String
   mainProductId     String
-  status            ProductGroupStatus @default(DRAFT)
+  status            ProductGroupStatus      @default(DRAFT)
   conflictSummary   Json?
   preview           Json?
-  createdVariantIds String[]           @default([])
-  legacyRedirects   String[]           @default([])
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  mainProduct       Product            @relation("ProductGroupMain", fields: [mainProductId], references: [id], onDelete: Restrict)
+  createdVariantIds String[]                @default([])
+  legacyRedirects   String[]                @default([])
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  mainProduct       Product                 @relation("ProductGroupMain", fields: [mainProductId], references: [id], onDelete: Restrict)
   members           ProductGroupMember[]
   history           ProductGroupMigration[]
 
@@ -434,30 +434,30 @@ model ProductGroup {
 }
 
 model ProductGroupMember {
-  id              String   @id @default(cuid())
+  id              String       @id @default(cuid())
   groupId         String
   productId       String
-  volumeLit       Decimal? @db.Decimal(8, 3)
-  role            String   @default("VARIANT")
+  volumeLit       Decimal?     @db.Decimal(8, 3)
+  role            String       @default("VARIANT")
   skuSnapshot     String?
   barcodeSnapshot String?
-  stockSnapshot   Int      @default(0)
-  priceSnapshot   Decimal? @db.Decimal(14, 2)
-  selected        Boolean  @default(true)
+  stockSnapshot   Int          @default(0)
+  priceSnapshot   Decimal?     @db.Decimal(14, 2)
+  selected        Boolean      @default(true)
   group           ProductGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  product         Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  product         Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   @@unique([groupId, productId])
   @@index([productId])
 }
 
 model ProductGroupMigration {
-  id        String   @id @default(cuid())
+  id        String       @id @default(cuid())
   groupId   String
   action    String
   snapshot  Json
   actorId   String?
-  createdAt DateTime @default(now())
+  createdAt DateTime     @default(now())
   group     ProductGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@index([groupId, createdAt])
@@ -631,6 +631,7 @@ model VehicleComparisonField {
   isVisible    Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+
   @@unique([key])
   @@index([isVisible, displayOrder])
 }
@@ -643,6 +644,225 @@ model VehicleComparisonConfig {
   settings        Json?
   updatedAt       DateTime @updatedAt
   createdAt       DateTime @default(now())
+}
+
+enum ContentRelationType {
+  MANUAL
+  AUTOMATIC
+  HYBRID
+}
+
+enum WholesaleRequestStatus {
+  NEW
+  REVIEWING
+  CONTACTED
+  NEGOTIATING
+  APPROVED
+  CONVERTED
+  REJECTED
+  ARCHIVED
+}
+
+enum ContactMessageStatus {
+  UNREAD
+  READ
+  IN_PROGRESS
+  RESPONDED
+  ARCHIVED
+}
+
+enum ReminderStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  SENT
+  FAILED
+}
+
+model ContentRelation {
+  id             String              @id @default(cuid())
+  sourceType     String
+  sourceId       String
+  targetType     String
+  targetId       String
+  relationType   ContentRelationType @default(MANUAL)
+  title          String?
+  description    String?             @db.Text
+  sortOrder      Int                 @default(0)
+  isVisible      Boolean             @default(true)
+  maxItems       Int                 @default(6)
+  layout         String              @default("GRID")
+  desktopVisible Boolean             @default(true)
+  mobileVisible  Boolean             @default(true)
+  excludedIds    String[]            @default([])
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([sourceType, sourceId, isVisible, sortOrder])
+  @@index([targetType, targetId])
+}
+
+model WholesalePage {
+  id          String   @id @default("default")
+  title       String   @default("فروش عمده")
+  slug        String   @unique @default("wholesale")
+  content     Json?
+  isPublished Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now())
+}
+
+model WholesaleRequest {
+  id                  String                 @id @default(cuid())
+  fullName            String
+  mobile              String
+  companyName         String?
+  businessType        String?
+  province            String?
+  city                String?
+  address             String?                @db.Text
+  requestedProducts   String[]               @default([])
+  requestedCategories String[]               @default([])
+  estimatedVolume     String?
+  monthlyPurchases    String?
+  preferredContact    String?
+  description         String?                @db.Text
+  documentUrl         String?
+  privacyConsent      Boolean                @default(false)
+  status              WholesaleRequestStatus @default(NEW)
+  internalNotes       String?                @db.Text
+  assignedAdminId     String?
+  followUpAt          DateTime?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@index([status, createdAt])
+  @@index([mobile])
+}
+
+model Branch {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  province         String?
+  city             String?
+  district         String?
+  address          String?  @db.Text
+  postalCode       String?
+  phone            String?
+  phones           String[] @default([])
+  whatsapp         String?
+  email            String?
+  latitude         Decimal? @db.Decimal(10, 7)
+  longitude        Decimal? @db.Decimal(10, 7)
+  mapEmbed         String?  @db.Text
+  googleMapsUrl    String?
+  neshanUrl        String?
+  baladUrl         String?
+  workingHours     Json?
+  holidaySchedules Json?
+  temporaryClosed  Boolean  @default(false)
+  description      String?  @db.Text
+  services         String[] @default([])
+  galleryUrls      String[] @default([])
+  featuredImage    String?
+  pickupOptions    String[] @default([])
+  faqItems         Json?
+  videoUrl         String?
+  audioUrl         String?
+  seoSettings      Json?
+  isPublished      Boolean  @default(false)
+  displayOrder     Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([isPublished, displayOrder])
+}
+
+model ContactMessage {
+  id            String               @id @default(cuid())
+  name          String
+  mobile        String?
+  email         String?
+  subject       String?
+  reason        String?
+  message       String               @db.Text
+  status        ContactMessageStatus @default(UNREAD)
+  internalNotes String?              @db.Text
+  followUpAt    DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model FloatingContactSetting {
+  id        String   @id @default("default")
+  enabled   Boolean  @default(true)
+  settings  Json?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
+model OilCalculatorSetting {
+  id        String   @id @default("default")
+  enabled   Boolean  @default(true)
+  settings  Json?
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+
+model OilReminder {
+  id               String         @id @default(cuid())
+  mobile           String
+  userId           String?
+  carId            String?
+  lastOilChangeAt  DateTime?
+  currentMileage   Int?
+  monthlyMileage   Int?
+  intervalMonths   Int?
+  preferredDate    DateTime?
+  preferredTime    String?
+  smsConsent       Boolean        @default(false)
+  marketingConsent Boolean        @default(false)
+  status           ReminderStatus @default(ACTIVE)
+  nextSendAt       DateTime?
+  lastSentAt       DateTime?
+  sendCount        Int            @default(0)
+  failureCount     Int            @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([status, nextSendAt])
+  @@index([mobile])
+}
+
+model SearchSynonym {
+  id        String   @id @default(cuid())
+  term      String   @unique
+  synonyms  String[]
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SearchRedirect {
+  id          String   @id @default(cuid())
+  query       String   @unique
+  destination String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SearchEvent {
+  id            String   @id @default(cuid())
+  query         String
+  resultCount   Int      @default(0)
+  clickedTarget String?
+  createdAt     DateTime @default(now())
+
+  @@index([query, createdAt])
 }
 
 model ProductCar {
@@ -1135,39 +1355,39 @@ model HomepageBlockRevision {
 }
 
 model BlogPost {
-  id                  String         @id @default(cuid())
+  id                  String            @id @default(cuid())
   title               String
-  slug                String         @unique
+  slug                String            @unique
   excerpt             String
-  content             String         @db.Text
+  content             String            @db.Text
   coverImage          String?
-  tags                String[]       @default([])
-  authorName          String         @default("تیم تحریریه Oilbar")
-  readMinutes         Int            @default(5)
-  status              BlogPostStatus @default(PUBLISHED)
+  tags                String[]          @default([])
+  authorName          String            @default("تیم تحریریه Oilbar")
+  readMinutes         Int               @default(5)
+  status              BlogPostStatus    @default(PUBLISHED)
   seoTitle            String?
   seoDescription      String?
   faqItems            Json?
-  relatedProductSlugs String[]       @default([])
-  isFeatured          Boolean        @default(false)
-  sortOrder           Int            @default(0)
+  relatedProductSlugs String[]          @default([])
+  isFeatured          Boolean           @default(false)
+  sortOrder           Int               @default(0)
   categoryId          String?
   authorId            String?
-  authorBoxEnabled    Boolean        @default(true)
+  authorBoxEnabled    Boolean           @default(true)
   featureSettings     Json?
   meaningfulUpdatedAt DateTime?
-  editorVersion       Int            @default(1)
-  publishedAt         DateTime       @default(now())
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
-  category            BlogCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  author              Author?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  editorVersion       Int               @default(1)
+  publishedAt         DateTime          @default(now())
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  category            BlogCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author              Author?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  drafts              BlogPostDraft[]
+  versions            BlogPostVersion[]
 
   @@index([status, publishedAt])
   @@index([categoryId, status, publishedAt])
   @@index([isFeatured, status, sortOrder])
-  drafts              BlogPostDraft[]
-  versions            BlogPostVersion[]
 }
 
 model BlogPostDraft {
@@ -1183,6 +1403,7 @@ model BlogPostDraft {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   post        BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
   @@unique([postId])
   @@index([updatedAt])
 }
@@ -1195,6 +1416,7 @@ model BlogPostVersion {
   createdAt DateTime @default(now())
   createdBy String?
   post      BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
   @@unique([postId, version])
   @@index([postId, createdAt])
 }

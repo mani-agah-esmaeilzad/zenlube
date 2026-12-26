@@ -36,6 +36,7 @@ import { applyManagedPageMetadata, getManagedPage } from "@/lib/managed-page";
 import { storefrontVisibleCarWhere, storefrontVisibleProductWhere } from "@/lib/storefront-visibility";
 import { getApplicableStorePolicies } from "@/services/admin/phase2";
 import { buildShippingReturnSchema, resolveShippingPolicy } from "@/lib/shipping/policy-schema";
+import { getRelatedContent } from "@/lib/phase3";
 
 type ProductPageProps = { params: Promise<{ slug: string }> };
 
@@ -119,8 +120,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   if (!product) notFound();
 
+  const isTorobCrawler = /torob/i.test(requestHeaders.get("user-agent") ?? "");
   const managedPage = await getManagedPage(`/products/${product.slug}`);
-  const storePolicies = await getApplicableStorePolicies({ categoryId: product.categoryId, productId: product.id });
+  const [storePolicies, managedRelations] = await Promise.all([
+    getApplicableStorePolicies({ categoryId: product.categoryId, productId: product.id }),
+    isTorobCrawler ? Promise.resolve([]) : getRelatedContent("PRODUCT", product.id),
+  ]);
 
   const wishlistItem = userId
     ? await prisma.wishlistItem.findUnique({
@@ -129,7 +134,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
       })
     : null;
 
-  const isTorobCrawler = /torob/i.test(requestHeaders.get("user-agent") ?? "");
   // Torob's API already receives the canonical primary image. Its HTML crawler
   // must not mistake the five related-product cards for this product's gallery.
   const automaticRelatedProducts = isTorobCrawler
@@ -409,6 +413,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
             {relatedProducts.map((item) => (
               <ProductCard key={item.id} product={item} />
             ))}
+          </div>
+        </section>
+      ) : null}
+      {managedRelations.length > 0 ? (
+        <section className="mt-8 rounded-2xl border border-border bg-surface-secondary p-5" aria-label="محتوای مرتبط">
+          <h2 className="text-xl font-black text-text-strong">راهنما و محتوای مرتبط</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {managedRelations.map((item) => <Link key={`${item.type}-${item.id}`} href={item.slug} className="rounded-xl bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-sm"><span className="text-xs font-bold text-primary-accent-strong">{item.type === "BLOG" ? "مقاله" : item.type === "CAR" ? "خودرو" : "محصول"}</span><b className="mt-2 block text-sm">{item.title}</b>{item.description ? <p className="mt-2 line-clamp-2 text-xs leading-6 text-text-muted">{item.description}</p> : null}</Link>)}
           </div>
         </section>
       ) : null}

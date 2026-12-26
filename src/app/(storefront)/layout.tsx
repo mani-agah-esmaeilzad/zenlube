@@ -6,6 +6,7 @@ import { buildStoreStructuredData, SITE_URL } from "@/lib/seo";
 import { getActiveTrackingIntegrations } from "@/lib/tracking";
 import { TrackingRuntime } from "@/components/tracking/tracking-runtime";
 import { TrackingConsent } from "@/components/tracking/tracking-consent";
+import { FloatingContactButtons } from "@/components/layout/floating-contact-buttons";
 import { getStoreInfo } from "@/lib/site-settings";
 import { getSchemaPageConfig } from "@/lib/schema-config";
 import type { Metadata } from "next";
@@ -41,6 +42,7 @@ export default async function StorefrontLayout({ children }: Readonly<{ children
         <SiteFooter />
       </div>
       <TechnicalConsultation />
+      <FloatingContactButtons />
       <TrackingRuntime integrations={trackingIntegrations} />
       <TrackingConsent />
     </div>

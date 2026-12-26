@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeSearchText, normalizeViscosity, nextReminderDate, validatePublicText } from "@/lib/phase3";
+
+test("phase 3 search normalizes Persian letters, digits and whitespace", () => {
+  assert.equal(normalizeSearchText("  روغنِ ۵W-۳۰ كاستر  "), "روغن 5w-30 کاستر");
+  assert.equal(normalizeViscosity("۵ W ۳۰"), "5w30");
+});
+
+test("phase 3 reminder schedule respects a bounded month interval", () => {
+  const now = new Date("2026-01-15T00:00:00Z");
+  assert.equal(nextReminderDate({ intervalMonths: 6 }, now).toISOString().slice(0, 10), "2026-07-15");
+  assert.equal(nextReminderDate({ intervalMonths: 100 }, now).toISOString().slice(0, 10), "2028-01-15");
+});
+
+test("public lead validation rejects empty and oversized values", () => {
+  assert.equal(validatePublicText("Oilbar", 10), true);
+  assert.equal(validatePublicText("", 10), false);
+  assert.equal(validatePublicText("x".repeat(11), 10), false);
+});

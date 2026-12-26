@@ -35,6 +35,7 @@ import { getAppSession } from "@/lib/session";
 import { applyManagedPageMetadata, getManagedPage } from "@/lib/managed-page";
 import { storefrontVisibleCarWhere, storefrontVisibleProductWhere } from "@/lib/storefront-visibility";
 import { getApplicableStorePolicies } from "@/services/admin/phase2";
+import { buildShippingReturnSchema, resolveShippingPolicy } from "@/lib/shipping/policy-schema";
 
 type ProductPageProps = { params: Promise<{ slug: string }> };
 
@@ -177,6 +178,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const hasReviewData = product.reviewCount > 0 && product.averageRating != null;
   const descriptionPreview = product.description?.trim();
   const schemaConfig = await getSchemaPageConfig("PRODUCT", `/products/${product.slug}`);
+  const policySchema = buildShippingReturnSchema(resolveShippingPolicy(storePolicies));
 
   const breadcrumbStructuredData = buildBreadcrumbStructuredData([
     { name: "خانه", url: baseUrl },
@@ -200,8 +202,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
     slug: product.slug,
     specifications: specRows,
     shippingWeightGrams: product.shippingWeightGrams,
-    shippingDetails: (schemaConfig.settings.shippingDetails as Record<string, unknown> | undefined) ?? null,
-    returnPolicy: (schemaConfig.settings.returnPolicy as Record<string, unknown> | undefined) ?? null,
+    shippingDetails: policySchema.shippingDetails ?? (schemaConfig.settings.shippingDetails as Record<string, unknown> | undefined) ?? null,
+    returnPolicy: policySchema.returnPolicy ?? (schemaConfig.settings.returnPolicy as Record<string, unknown> | undefined) ?? null,
     variants: product.variants.map((variant) => ({ id: variant.id, title: variant.title, sku: variant.sku, price: Number(variant.discountedPrice ?? variant.regularPrice ?? 0), inStock: variant.stock > 0 })),
   });
 

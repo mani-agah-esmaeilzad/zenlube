@@ -6,8 +6,8 @@ export async function getPhase2TabData(input: { query?: string | null; page?: nu
   const perPage = 30;
   const reviewWhere = query ? { OR: [{ customerName: { contains: query, mode: "insensitive" as const } }, { comment: { contains: query, mode: "insensitive" as const } }, { product: { name: { contains: query, mode: "insensitive" as const } } }] } : {};
   const questionWhere = query ? { OR: [{ authorName: { contains: query, mode: "insensitive" as const } }, { question: { contains: query, mode: "insensitive" as const } }, { product: { name: { contains: query, mode: "insensitive" as const } } }] } : {};
-  const [products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities, filterConfigs, filterLandings, reviewTotal, questionTotal] = await Promise.all([
-    prisma.product.findMany({ orderBy: { updatedAt: "desc" }, take: 80, select: { id: true, name: true, slug: true, price: true, stock: true } }),
+  const [products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities, filterConfigs, filterLandings, groups, comparisonFields, comparisonConfig, reviewTotal, questionTotal] = await Promise.all([
+    prisma.product.findMany({ orderBy: { updatedAt: "desc" }, take: 120, select: { id: true, name: true, slug: true, price: true, stock: true, sku: true, packagingSizeLit: true, imageUrl: true } }),
     prisma.productAttributeDefinition.findMany({ orderBy: [{ displayOrder: "asc" }, { name: "asc" }], include: { options: true, _count: { select: { values: true } } } }),
     prisma.productReview.findMany({ where: reviewWhere, orderBy: { createdAt: "desc" }, skip: (page - 1) * perPage, take: perPage, include: { product: { select: { name: true, slug: true } } } }),
     prisma.productQuestion.findMany({ where: questionWhere, orderBy: { createdAt: "desc" }, skip: (page - 1) * perPage, take: perPage, include: { product: { select: { name: true, slug: true } } } }),
@@ -17,15 +17,18 @@ export async function getPhase2TabData(input: { query?: string | null; page?: nu
     prisma.productVariant.findMany({ orderBy: [{ productId: "asc" }, { displayOrder: "asc" }], take: 120, include: { product: { select: { name: true, slug: true } } } }),
     prisma.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, slug: true, parentId: true, guideTable: true, relatedArticleIds: true } }),
     prisma.brand.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, slug: true } }),
-    prisma.car.findMany({ orderBy: [{ manufacturer: "asc" }, { model: "asc" }], take: 200, select: { id: true, manufacturer: true, model: true, slug: true } }),
+    prisma.car.findMany({ orderBy: [{ manufacturer: "asc" }, { model: "asc" }], take: 200, select: { id: true, manufacturer: true, model: true, slug: true, trim: true, engineCode: true, yearFrom: true, yearTo: true, isActive: true, isVerified: true } }),
     prisma.blogPost.findMany({ orderBy: { updatedAt: "desc" }, take: 80, select: { id: true, title: true, slug: true, authorBoxEnabled: true } }),
     prisma.productCar.findMany({ orderBy: { createdAt: "desc" }, take: 120, include: { product: { select: { name: true, slug: true } }, car: { select: { manufacturer: true, model: true, slug: true } } } }),
     prisma.productFilterConfig.findMany({ orderBy: [{ sortOrder: "asc" }, { title: "asc" }], take: 120, include: { category: { select: { name: true, slug: true } } } }),
     prisma.productFilterLanding.findMany({ orderBy: { updatedAt: "desc" }, take: 80, include: { category: { select: { name: true, slug: true } } } }),
+    prisma.productGroup.findMany({ orderBy: { updatedAt: "desc" }, take: 80, include: { mainProduct: { select: { name: true, slug: true } }, members: { include: { product: { select: { name: true, slug: true } } } }, history: { orderBy: { createdAt: "desc" }, take: 5 } } }),
+    prisma.vehicleComparisonField.findMany({ orderBy: { displayOrder: "asc" } }),
+    prisma.vehicleComparisonConfig.findUnique({ where: { id: "default" } }),
     prisma.productReview.count({ where: reviewWhere }),
     prisma.productQuestion.count({ where: questionWhere }),
   ]);
-  return { products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities, filterConfigs, filterLandings, reviewPageInfo: { page, perPage, total: reviewTotal }, questionPageInfo: { page, perPage, total: questionTotal } };
+  return { products, definitions, reviews, questions, policies, media, rules, variants, categories, brands, cars, posts, compatibilities, filterConfigs, filterLandings, groups, comparisonFields, comparisonConfig, reviewPageInfo: { page, perPage, total: reviewTotal }, questionPageInfo: { page, perPage, total: questionTotal } };
 }
 
 export async function getProductRecommendationData(productId: string) {

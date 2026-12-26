@@ -1,0 +1,4 @@
+import { NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
+import { ensureAdminAction } from "@/lib/auth";
+export async function GET() { await ensureAdminAction(); const cars = await prisma.car.findMany({ orderBy: [{ manufacturer: "asc" }, { model: "asc" }] }); const header = "slug,manufacturer,model,generation,trim,engineCode,engineType,yearFrom,yearTo,isActive,isVerified"; const rows = cars.map((car) => [car.slug, car.manufacturer, car.model, car.generation ?? "", car.trim ?? "", car.engineCode ?? "", car.engineType ?? "", car.yearFrom ?? "", car.yearTo ?? "", car.isActive, car.isVerified].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")); return new NextResponse(`\uFEFF${[header, ...rows].join("\n")}`, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": "attachment; filename=cars.csv" } }); }

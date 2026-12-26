@@ -375,6 +375,8 @@ model Product {
   recommendationTargets      ProductRecommendation[] @relation("RecommendationTarget")
   policyOverrides            StorePolicy[]           @relation("ProductPolicy")
   mediaAssets                MediaAsset[]
+  mainProductGroups          ProductGroup[]          @relation("ProductGroupMain")
+  groupMemberships           ProductGroupMember[]
 }
 
 model ProductVariant {
@@ -403,6 +405,62 @@ model ProductVariant {
   redirects       VariantRedirect[]
 
   @@index([productId, isActive, displayOrder])
+}
+
+enum ProductGroupStatus {
+  DRAFT
+  APPROVED
+  APPLIED
+  ROLLED_BACK
+}
+
+model ProductGroup {
+  id                String             @id @default(cuid())
+  name              String
+  mainProductId     String
+  status            ProductGroupStatus @default(DRAFT)
+  conflictSummary   Json?
+  preview           Json?
+  createdVariantIds String[]           @default([])
+  legacyRedirects   String[]           @default([])
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  mainProduct       Product            @relation("ProductGroupMain", fields: [mainProductId], references: [id], onDelete: Restrict)
+  members           ProductGroupMember[]
+  history           ProductGroupMigration[]
+
+  @@index([status, updatedAt])
+  @@index([mainProductId])
+}
+
+model ProductGroupMember {
+  id              String   @id @default(cuid())
+  groupId         String
+  productId       String
+  volumeLit       Decimal? @db.Decimal(8, 3)
+  role            String   @default("VARIANT")
+  skuSnapshot     String?
+  barcodeSnapshot String?
+  stockSnapshot   Int      @default(0)
+  priceSnapshot   Decimal? @db.Decimal(14, 2)
+  selected        Boolean  @default(true)
+  group           ProductGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  product         Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([groupId, productId])
+  @@index([productId])
+}
+
+model ProductGroupMigration {
+  id        String   @id @default(cuid())
+  groupId   String
+  action    String
+  snapshot  Json
+  actorId   String?
+  createdAt DateTime @default(now())
+  group     ProductGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, createdAt])
 }
 
 model ProductAttributeDefinition {
@@ -516,6 +574,7 @@ model Car {
   model                String
   isActive             Boolean              @default(true)
   generation           String?
+  trim                 String?
   engineCode           String?
   engineType           String?
   yearFrom             Int?
@@ -531,6 +590,7 @@ model Car {
   h1                   String?
   canonicalUrl         String?
   noIndex              Boolean              @default(false)
+  isVerified           Boolean              @default(false)
   topContent           String?              @db.Text
   bottomContent        String?              @db.Text
   technicalSource      String?
@@ -558,6 +618,31 @@ model Car {
   productMappings      ProductCar[]
   maintenanceTasks     CarMaintenanceTask[]
   questions            CarQuestion[]
+}
+
+model VehicleComparisonField {
+  id           String   @id @default(cuid())
+  key          String
+  label        String
+  unit         String?
+  group        String?
+  source       String   @default("technicalSpecs")
+  displayOrder Int      @default(0)
+  isVisible    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  @@unique([key])
+  @@index([isVisible, displayOrder])
+}
+
+model VehicleComparisonConfig {
+  id              String   @id @default("default")
+  title           String   @default("مقایسه خودروها")
+  subtitle        String?
+  visibleCarSlugs String[] @default([])
+  settings        Json?
+  updatedAt       DateTime @updatedAt
+  createdAt       DateTime @default(now())
 }
 
 model ProductCar {
@@ -1081,6 +1166,37 @@ model BlogPost {
   @@index([status, publishedAt])
   @@index([categoryId, status, publishedAt])
   @@index([isFeatured, status, sortOrder])
+  drafts              BlogPostDraft[]
+  versions            BlogPostVersion[]
+}
+
+model BlogPostDraft {
+  id          String   @id @default(cuid())
+  postId      String
+  title       String
+  slug        String
+  excerpt     String
+  content     String   @db.Text
+  snapshot    Json?
+  version     Int      @default(1)
+  autosavedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  post        BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  @@unique([postId])
+  @@index([updatedAt])
+}
+
+model BlogPostVersion {
+  id        String   @id @default(cuid())
+  postId    String
+  version   Int
+  snapshot  Json
+  createdAt DateTime @default(now())
+  createdBy String?
+  post      BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  @@unique([postId, version])
+  @@index([postId, createdAt])
 }
 
 model ManagedPage {

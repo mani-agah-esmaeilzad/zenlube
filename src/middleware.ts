@@ -62,6 +62,12 @@ export async function middleware(request: NextRequest) {
     }
   }
   if (!request.nextUrl.pathname.startsWith("/api/") && !request.nextUrl.pathname.startsWith("/_next/")) {
+    if (request.nextUrl.pathname === "/products" || request.nextUrl.pathname === "/products/") {
+      try {
+        const brandResponse = await fetch(new URL(`/api/internal/brand-filter-redirect?pathname=${encodeURIComponent(request.nextUrl.pathname)}&search=${encodeURIComponent(request.nextUrl.search)}`, request.url), { cache: "no-store" });
+        if (brandResponse.ok) { const brandData = await brandResponse.json() as { redirect?: string | null }; if (brandData.redirect) return NextResponse.redirect(new URL(brandData.redirect, request.url), 301); }
+      } catch { /* keep listing available if redirect lookup is unavailable */ }
+    }
     try {
       const redirectResponse = await fetch(new URL(`/api/internal/redirects?path=${encodeURIComponent(request.nextUrl.pathname)}`, request.url), { headers: { "x-oilbar-redirect-check": "1" }, cache: "no-store" });
       if (redirectResponse.ok) {

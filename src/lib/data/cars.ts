@@ -34,7 +34,7 @@ export async function getPopularCars(limit = 6) {
       where: storefrontVisibleCarWhere(),
       include: {
         productMappings: {
-          where: { product: { is: storefrontVisibleProductWhere() } },
+          where: { isVerified: true, product: { is: storefrontVisibleProductWhere() } },
           include: {
             product: {
               include: {
@@ -172,6 +172,11 @@ export type CarHierarchy = {
     options: {
       slug: string;
       label: string;
+      yearFrom?: number | null;
+      yearTo?: number | null;
+      engineCode?: string | null;
+      engineType?: string | null;
+      trim?: string | null;
     }[];
   }[];
 };
@@ -186,6 +191,8 @@ export async function getCarHierarchy(): Promise<CarHierarchy[]> {
         model: true,
         generation: true,
         engineCode: true,
+        engineType: true,
+        trim: true,
         yearFrom: true,
         yearTo: true,
       },
@@ -199,7 +206,7 @@ export async function getCarHierarchy(): Promise<CarHierarchy[]> {
       ],
     });
 
-    const brandMap = new Map<string, Map<string, { slug: string; label: string }[]>>();
+    const brandMap = new Map<string, Map<string, { slug: string; label: string; yearFrom?: number | null; yearTo?: number | null; engineCode?: string | null; engineType?: string | null; trim?: string | null }[]>>();
 
     cars.forEach((car) => {
       if (!brandMap.has(car.manufacturer)) {
@@ -221,6 +228,11 @@ export async function getCarHierarchy(): Promise<CarHierarchy[]> {
       modelMap.get(car.model)!.push({
         slug: car.slug,
         label: details.length > 0 ? details : "تمامی نسخه‌ها",
+        yearFrom: car.yearFrom,
+        yearTo: car.yearTo,
+        engineCode: car.engineCode,
+        engineType: car.engineType,
+        trim: car.trim,
       });
     });
 

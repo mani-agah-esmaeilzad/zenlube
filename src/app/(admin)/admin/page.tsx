@@ -78,6 +78,7 @@ const tabs = [
     icon: BoxIcon,
   },
   { id: "catalog-variants", label: "تنوع‌های محصول", description: "حجم‌ها، SKU، موجودی و قیمت هر تنوع محصول را مدیریت کنید.", icon: BoxIcon },
+  { id: "catalog-groups", label: "گروه‌بندی محصولات", description: "پیش‌نمایش، تأیید و بازگردانی امن گروه‌های حجمی محصولات.", icon: BoxIcon },
   { id: "catalog-attributes", label: "ویژگی‌های فنی", description: "مشخصات فنی قابل فیلتر و مقایسه را مدیریت کنید.", icon: SlidersIcon },
   { id: "catalog-compatibility", label: "سازگاری خودرو", description: "رابطهٔ تأییدشدهٔ محصول و خودرو را با منبع و بازهٔ تولید مدیریت کنید.", icon: CarIcon },
   { id: "catalog-recommendations", label: "محصولات مشابه", description: "قواعد و پیشنهادهای دستی محصولات را کنترل کنید.", icon: BoxIcon },
@@ -88,6 +89,7 @@ const tabs = [
   { id: "catalog-guides", label: "راهنمای دسته‌ها", description: "جدول راهنمای بصری و ارتباط دسته‌ها با محتوا را ویرایش کنید.", icon: GridIcon },
   { id: "catalog-brands", label: "محتوای برندها", description: "محتوا، گواهی‌ها و SEO صفحهٔ برند را مدیریت کنید.", icon: TagIcon },
   { id: "catalog-vehicles", label: "SEO خودروها", description: "SEO، منبع و مشخصات صفحات خودرو را مدیریت کنید.", icon: CarIcon },
+  { id: "catalog-comparison", label: "مقایسه خودرو", description: "فیلدها و خودروهای قابل مقایسه را با پیش‌نمایش مدیریت کنید.", icon: CarIcon },
   { id: "catalog-articles", label: "قابلیت‌های مقاله", description: "TOC، زمان مطالعه، progress و تنظیمات مقاله را کنترل کنید.", icon: FileTextIcon },
   {
     id: "profit",
@@ -367,9 +369,9 @@ async function renderActiveTab(
       const data = await getPhase2TabData({ query: typeof searchParams.query === "string" ? searchParams.query : null, page: typeof searchParams.page === "string" ? Number(searchParams.page) : 1 });
       return <Phase2CatalogTab data={data} />;
     }
-    case "catalog-variants": case "catalog-attributes": case "catalog-compatibility": case "catalog-recommendations": case "catalog-interactions": case "catalog-policies": case "catalog-media": case "catalog-filters": case "catalog-guides": case "catalog-brands": case "catalog-vehicles": case "catalog-articles": {
+    case "catalog-variants": case "catalog-groups": case "catalog-attributes": case "catalog-compatibility": case "catalog-recommendations": case "catalog-interactions": case "catalog-policies": case "catalog-media": case "catalog-filters": case "catalog-guides": case "catalog-brands": case "catalog-vehicles": case "catalog-comparison": case "catalog-articles": {
       const data = await getPhase2TabData({ query: typeof searchParams.query === "string" ? searchParams.query : null, page: typeof searchParams.page === "string" ? Number(searchParams.page) : 1 });
-      const initialSection = ({ "catalog-variants": "variants", "catalog-attributes": "attributes", "catalog-compatibility": "compatibility", "catalog-recommendations": "recommendations", "catalog-interactions": "reviews", "catalog-policies": "policies", "catalog-media": "media", "catalog-filters": "filters", "catalog-guides": "categories", "catalog-brands": "brands", "catalog-vehicles": "cars", "catalog-articles": "articles" } as Record<string, string>)[activeTab] ?? "variants";
+      const initialSection = ({ "catalog-variants": "variants", "catalog-groups": "grouping", "catalog-attributes": "attributes", "catalog-compatibility": "compatibility", "catalog-recommendations": "recommendations", "catalog-interactions": "reviews", "catalog-policies": "policies", "catalog-media": "media", "catalog-filters": "filters", "catalog-guides": "categories", "catalog-brands": "brands", "catalog-vehicles": "cars", "catalog-comparison": "comparison", "catalog-articles": "articles" } as Record<string, string>)[activeTab] ?? "variants";
       return <Phase2CatalogTab data={data} initialSection={initialSection} />;
     }
     case "offers": {

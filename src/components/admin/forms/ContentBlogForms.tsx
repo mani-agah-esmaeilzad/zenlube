@@ -6,6 +6,7 @@ import { saveBlogCategoryAction, saveBlogPostAction } from "@/actions/admin";
 import type { ActionResult } from "@/actions/admin/types";
 import type { AdminBlogCategory, AdminBlogPost, AdminContentProductOption } from "@/services/admin/types";
 import { RichArticleEditor } from "@/components/admin/forms/rich-article-editor";
+import { ArticleEditorEnhancements } from "@/components/admin/forms/article-editor-enhancements";
 
 type FormState = { status: "idle" } | { status: "submitted"; result: ActionResult };
 
@@ -81,6 +82,7 @@ export function BlogPostForm({
         <Field name="slug" placeholder="mg6-engine-oil-guide" defaultValue={post?.slug} errors={readErrors(state, "slug")} disabled={isPending} />
         <Textarea name="excerpt" placeholder="خلاصه کوتاه برای کارت، گوگل و ابتدای مقاله" defaultValue={post?.excerpt ?? ""} errors={readErrors(state, "excerpt")} disabled={isPending} rows={3} />
         <label className="text-xs font-bold text-[#374151]">متن کامل مقاله<RichArticleEditor name="content" defaultValue={post?.content ?? ""} disabled={isPending} error={readErrors(state, "content")} /></label>
+        {post ? <ArticleEditorEnhancements formRef={formRef} postId={post.id} title={post.title} slug={post.slug} excerpt={post.excerpt} content={post.content} /> : null}
 
         <div className="grid gap-3 md:grid-cols-2">
           <label className="text-xs font-bold text-[#374151]">

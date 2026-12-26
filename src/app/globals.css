@@ -181,7 +181,7 @@ a {
 }
 
 .container-zen {
-  width: min(calc(100% - 2rem), 1280px);
+  width: min(calc(100% - 2rem), 1200px);
   margin-inline: auto;
 }
 
@@ -561,14 +561,6 @@ textarea.input-zen {
   color: #fff;
 }
 
-.oil-guide-secondary {
-  color: var(--zen-muted);
-}
-
-.oil-guide-secondary:hover {
-  color: var(--zen-orange-dark);
-}
-
 .octane-campaign {
   background: #10283e;
 }
@@ -616,6 +608,14 @@ textarea.input-zen {
   }
 }
 
+.oil-guide-secondary {
+  color: var(--zen-muted);
+}
+
+.oil-guide-secondary:hover {
+  color: var(--zen-orange-dark);
+}
+
 .divider-zen {
   border-color: rgba(230, 232, 238, 0.9);
 }
@@ -648,6 +648,174 @@ textarea.input-zen {
 
 .mobile-floating-offset {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
+}
+
+/* Storefront visual reset: keep the existing component API, but give every
+   public surface one compact, calm rhythm. These rules intentionally sit at
+   the end of the stylesheet so older utility combinations cannot re-introduce
+   the oversized legacy layout. */
+.site-main {
+  color: var(--zen-text);
+}
+
+.site-main .section-heading {
+  align-items: center;
+}
+
+.site-main .section-title {
+  font-size: clamp(1.05rem, 0.7vw + 0.85rem, 1.35rem);
+  letter-spacing: -0.025em;
+}
+
+.site-main .section-subtitle {
+  margin-top: 0.15rem;
+  font-size: 0.78rem;
+  line-height: 1.8;
+}
+
+.site-main .btn-primary,
+.site-main .btn-secondary,
+.site-main .btn-outline,
+.site-main .btn-ghost {
+  min-height: 42px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+}
+
+.product-card {
+  min-height: 100%;
+  border: 1px solid var(--zen-border);
+  border-radius: 14px;
+  padding: 0.65rem;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.product-card:hover {
+  border-color: rgba(217, 119, 6, 0.35);
+  box-shadow: 0 12px 28px rgba(17, 24, 39, 0.06);
+  transform: translateY(-2px);
+}
+
+.product-card > a {
+  border-radius: 10px;
+}
+
+.brand-card {
+  border: 1px solid var(--zen-border);
+  border-radius: 14px;
+  background: var(--zen-surface);
+  padding: 1rem;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.brand-card:hover {
+  border-color: rgba(217, 119, 6, 0.35);
+  box-shadow: 0 10px 24px rgba(17, 24, 39, 0.05);
+  transform: translateY(-2px);
+}
+
+.storefront-hero {
+  border: 1px solid var(--zen-border);
+  border-radius: 20px;
+  background: #fff;
+}
+
+.storefront-page-intro {
+  border-radius: 14px;
+}
+
+.product-detail-shell #product-detail {
+  gap: 1.5rem;
+}
+
+.product-detail-shell .product-purchase-panel {
+  border-radius: 14px;
+}
+
+@media (min-width: 1024px) {
+  .product-detail-shell #product-detail {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 2.25rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .container-zen {
+    width: min(calc(100% - 1.25rem), 720px);
+  }
+
+  .product-card {
+    grid-template-columns: 84px minmax(0, 1fr) !important;
+    gap: 0.65rem;
+    padding: 0.7rem;
+    border-radius: 13px;
+  }
+
+  .product-card > a {
+    width: 84px;
+    aspect-ratio: 1 / 1 !important;
+    align-self: start;
+    background: var(--zen-bg-soft);
+  }
+
+  .product-card > a img {
+    padding: 0.35rem !important;
+  }
+
+  .product-card > div:nth-of-type(2) {
+    padding-top: 0;
+  }
+
+  .product-card .product-card-title {
+    font-size: 0.86rem;
+    line-height: 1.65;
+  }
+
+  .product-card .product-card-brand {
+    min-height: 0;
+    font-size: 0.68rem;
+  }
+
+  .product-card .product-card-action {
+    min-height: 34px;
+    font-size: 0.68rem;
+  }
+
+  .product-card > div:last-child {
+    margin-top: 0.45rem;
+    padding-top: 0.4rem;
+  }
+
+  .product-card > div:last-child bdi {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .storefront-hero {
+    border-radius: 16px;
+  }
+
+  .storefront-page-intro {
+    padding-block: 1rem !important;
+  }
+
+  .product-detail-shell #product-detail {
+    gap: 1.25rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .site-main .section-heading {
+    gap: 0.5rem;
+  }
+
+  .site-main .section-subtitle {
+    display: none;
+  }
+
+  .mobile-bottom-nav {
+    min-height: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .notebook-perspective {

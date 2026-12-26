@@ -15,6 +15,7 @@ export function TechnicalConsultation() {
   const titleId = useId();
   const isOpen = openPath === pathname;
   const hasPurchaseBar = pathname.startsWith("/products/") && pathname !== "/products/compare";
+  const isFocusedPage = (pathname.startsWith("/products/") && pathname !== "/products/compare") || pathname.startsWith("/cars/");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -40,10 +41,12 @@ export function TechnicalConsultation() {
     };
   }, [isOpen]);
 
+  if (!isFocusedPage) return null;
+
   return (
     <div
       className={cn(
-        "fixed left-3 z-[80] sm:left-4 lg:bottom-6 lg:left-6",
+        "fixed left-3 z-[80] hidden lg:block sm:left-4 lg:bottom-6 lg:left-6",
         hasPurchaseBar
           ? "bottom-[calc(env(safe-area-inset-bottom,0px)+10.5rem)]"
           : "bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)]",

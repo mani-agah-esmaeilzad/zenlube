@@ -75,7 +75,7 @@ export function ProductPurchasePanel({
 
   return (
     <>
-      <section className="rounded-2xl border border-border bg-white px-4 py-4 shadow-[0_12px_28px_rgba(17,24,39,0.06)] sm:px-5 sm:py-5">
+      <section className="product-purchase-panel rounded-2xl border border-border bg-white px-4 py-4 shadow-[0_12px_28px_rgba(17,24,39,0.05)] sm:px-5 sm:py-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           {selectedAvailable && isAvailable ? (
             <div>

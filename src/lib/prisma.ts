@@ -7,7 +7,7 @@ declare global {
 }
 
 const prisma =
-  global.cachedPrisma ??
+  globalThis.cachedPrisma ??
   new PrismaClient({
     log: config.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
     datasources: {
@@ -19,7 +19,7 @@ const prisma =
   });
 
 if (config.NODE_ENV !== "production") {
-  global.cachedPrisma = prisma;
+  globalThis.cachedPrisma = prisma;
 }
 
 export default prisma;

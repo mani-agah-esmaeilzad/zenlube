@@ -222,7 +222,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   }));
 
   return (
-    <div className="container-zen pb-[calc(11rem+env(safe-area-inset-bottom,0px))] pt-5 sm:pt-6 md:pt-8 lg:pb-8">
+    <div className="product-detail-shell container-zen pb-[calc(9rem+env(safe-area-inset-bottom,0px))] pt-4 sm:pt-5 md:pt-7 lg:pb-8">
       {schemaConfig.enabled && hasProductRichResultData(productStructuredData) ? <StructuredData data={productStructuredData} /> : null}
       {schemaConfig.enabled && schemaConfig.settings.breadcrumb !== false ? <StructuredData data={breadcrumbStructuredData} /> : null}
       {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
@@ -262,7 +262,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             </Link>
           </div>
 
-          <h1 className="mt-3 text-[clamp(1.7rem,1.25vw+1.1rem,2.35rem)] font-black leading-[1.5] tracking-[-0.04em] text-text-strong">
+          <h1 className="mt-3 text-[clamp(1.45rem,1.1vw+1rem,2.15rem)] font-black leading-[1.42] tracking-[-0.035em] text-text-strong">
             {managedH1}
           </h1>
 

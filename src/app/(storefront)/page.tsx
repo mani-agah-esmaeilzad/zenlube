@@ -9,7 +9,6 @@ import { OilSelectionGuide } from "@/components/home/oil-selection-guide";
 import { ManagedPageSections } from "@/components/content/managed-page-sections";
 import { HeroVehicleFinder } from "@/components/layout/hero-vehicle-finder";
 import { ProductCard } from "@/components/product/product-card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { StructuredData } from "@/components/seo/structured-data";
 import { HomepageBlocks } from "@/components/home/homepage-blocks";
 import { buildPageMetadata, buildWebsiteStructuredData } from "@/lib/seo";
@@ -67,17 +66,17 @@ export default async function Home() {
       {schemaConfig.enabled ? <StructuredData data={buildWebsiteStructuredData()} /> : null}
       {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
       <HomepageBlocks />
-      <section className="container-zen pt-4 md:pt-8">
-        <div className="relative overflow-hidden border-b border-border bg-white">
-          <div className="relative grid min-h-[350px] grid-cols-[minmax(0,1.25fr)_minmax(105px,0.75fr)] items-center gap-0 pt-3 sm:min-h-[400px] md:min-h-0 md:grid-cols-2 md:gap-8 md:py-8 lg:py-10">
+      <section className="container-zen pt-4 md:pt-6">
+        <div className="storefront-hero relative overflow-hidden">
+          <div className="relative grid min-h-[320px] grid-cols-[minmax(0,1.1fr)_minmax(112px,0.9fr)] items-center gap-0 pt-2 sm:min-h-[360px] md:min-h-0 md:grid-cols-2 md:gap-8 md:py-6 lg:py-8">
             <div className="relative z-10 py-4 md:py-6">
-              <h1 className="max-w-[13ch] text-[1.7rem] font-black leading-[1.45] tracking-[-0.035em] text-text-strong min-[390px]:text-[1.8rem] sm:text-4xl md:max-w-[12ch] md:text-5xl md:leading-[1.35] lg:text-[3.35rem]">
+              <h1 className="max-w-[13ch] text-[1.55rem] font-black leading-[1.45] tracking-[-0.035em] text-text-strong min-[390px]:text-[1.7rem] sm:text-4xl md:max-w-[12ch] md:text-[2.8rem] md:leading-[1.35] lg:text-[3rem]">
                 روغن مناسب خودروی شما، <span className="text-primary-accent-strong">دقیق و مطمئن</span>
               </h1>
               <p className="mt-3 hidden max-w-lg text-sm leading-7 text-text-muted min-[390px]:block md:mt-5 md:text-base md:leading-8">
                 روغن موتور، روغن گیربکس و فیلتر اصل را بر اساس مشخصات واقعی خودرو پیدا کنید و با ضمانت اصالت تحویل بگیرید.
               </p>
-              <Link className="btn-secondary mt-5 md:mt-7" href="/products">
+              <Link className="btn-primary mt-5 md:mt-6" href="/products">
                 مشاهده محصولات
               </Link>
             </div>
@@ -95,7 +94,7 @@ export default async function Home() {
             </div>
           </div>
 
-          <div className="relative grid grid-cols-2 border-t border-border bg-white py-4 md:max-w-xl md:py-5">
+          <div className="relative grid grid-cols-2 border-t border-border bg-white py-3 md:max-w-xl md:py-4">
             <HeroAssurance icon={<ShieldIcon className="size-6" />} label="ضمانت اصالت کالا" />
             <HeroAssurance className="border-r border-border" icon={<TruckIcon className="size-6" />} label="ارسال سراسری" />
           </div>
@@ -123,9 +122,9 @@ export default async function Home() {
         </section>
       ) : null}
 
-      <section className="container-zen mt-9 space-y-4 md:mt-14 md:space-y-6">
-        <SectionHeader compactOnMobile href="/categories" subtitle="مسیر کوتاه‌تر برای رسیدن به کالای موردنیاز" title="دسته‌بندی محصولات" />
-        {highlightedCategories.length > 0 ? (
+      {highlightedCategories.length > 0 ? (
+        <section className="container-zen mt-9 space-y-4 md:mt-14 md:space-y-6">
+          <SectionHeader compactOnMobile href="/categories" subtitle="مسیر کوتاه‌تر برای رسیدن به کالای موردنیاز" title="دسته‌بندی محصولات" />
           <div className="scrollbar-none -mx-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-2 pb-2 md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 xl:grid-cols-8">
             {highlightedCategories.map((category) => (
               <Link
@@ -144,34 +143,14 @@ export default async function Home() {
               </Link>
             ))}
           </div>
-        ) : (
-          <EmptyState description="پس از ثبت دسته‌بندی‌ها، مسیر خرید از اینجا شروع می‌شود." title="هنوز دسته‌بندی‌ای ثبت نشده است." />
-        )}
-      </section>
-
-      {specialOfferProducts.length ? (
-        <section className="container-zen mt-9 space-y-4 md:mt-14 md:space-y-6" id="special-offers">
-          <SectionHeader
-            compactOnMobile
-            href="/products?inStock=1"
-            subtitle="فروش ویژه، مکمل‌های اکتان و بنزین‌های مسابقه‌ای موجود"
-            title="پیشنهاد ویژه"
-          />
-          <div className="scrollbar-none -mx-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-2 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 xl:grid-cols-4">
-            {specialOfferProducts.map((product) => (
-              <div key={product.id} className="w-[calc(100vw-2.75rem)] max-w-[360px] shrink-0 snap-start md:w-auto md:min-w-0 md:max-w-none">
-                <ProductCard product={product} />
-              </div>
-            ))}
-          </div>
         </section>
       ) : null}
 
-      {selectedProducts.length ? (
+      {(specialOfferProducts.length || selectedProducts.length) ? (
         <section className="container-zen mt-9 space-y-4 md:mt-14 md:space-y-6">
-          <SectionHeader compactOnMobile href="/products" subtitle="انتخاب‌شده از موجودی واقعی فروشگاه" title={selectedProductsTitle} />
+          <SectionHeader compactOnMobile href="/products?inStock=1" subtitle="انتخاب‌شده از موجودی واقعی فروشگاه" title={specialOfferProducts.length ? "پیشنهادهای منتخب" : selectedProductsTitle} />
           <div className="scrollbar-none -mx-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-2 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 xl:grid-cols-4">
-            {selectedProducts.slice(0, 8).map((product) => (
+            {(specialOfferProducts.length ? specialOfferProducts : selectedProducts).slice(0, 8).map((product) => (
               <div key={product.id} className="w-[calc(100vw-2.75rem)] max-w-[360px] shrink-0 snap-start md:w-auto md:min-w-0 md:max-w-none">
                 <ProductCard product={product} />
               </div>

@@ -30,7 +30,7 @@ export async function middleware(request: NextRequest) {
     const knownBrands = new Set(["aidlube", "bareliz", "fosser", "zado", "xado", "zic", "aisin", "caspian", "woofer", "persia-sign", "behtam", "motosel", "castrol"]);
     if (brand && knownBrands.has(brand) && !hasMeaningfulFilter) {
       const page = request.nextUrl.searchParams.get("page");
-      return NextResponse.redirect(new URL(`/brands/${encodeURIComponent(brand)}${page && Number(page) > 1 ? `?page=${encodeURIComponent(page)}` : ""}`, request.url), 301);
+      return NextResponse.redirect(new URL(`/brands/${encodeURIComponent(brand)}${page && Number(page) > 1 ? `?page=${encodeURIComponent(page)}` : ""}`, "https://www.oilbar.ir"), 301);
     }
     try {
       const response = await fetch(new URL(`/api/internal/brand-filter-redirect?pathname=${encodeURIComponent(request.nextUrl.pathname)}&search=${encodeURIComponent(request.nextUrl.search)}`, request.url), { cache: "no-store" });

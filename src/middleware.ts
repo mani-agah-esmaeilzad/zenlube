@@ -47,7 +47,7 @@ export async function middleware(request: NextRequest) {
     const brand = request.nextUrl.searchParams.get("brand")?.trim().toLowerCase();
     const hasMeaningfulFilter = ["category", "viscosity", "oilType", "volume", "minPrice", "maxPrice", "availability", "car", "q", "query"].some((key) => request.nextUrl.searchParams.has(key));
     const knownBrands = new Set(["aidlube", "bareliz", "fosser", "zado", "xado", "zic", "aisin", "caspian", "woofer", "persia-sign", "behtam", "motosel", "castrol"]);
-    if (brand && knownBrands.has(brand) && !hasMeaningfulFilter) return NextResponse.redirect(new URL(`/brands/${encodeURIComponent(brand)}`, request.url), 301);
+    if (brand && knownBrands.has(brand) && !hasMeaningfulFilter) return NextResponse.redirect(new URL(`/brands/${encodeURIComponent(brand)}`, "https://www.oilbar.ir"), 301);
   }
   const routeMatch = request.nextUrl.pathname.match(/^\/(products|categories|brands|blog|cars|authors)\/([^/]+)\/?$/);
   if (routeMatch) {

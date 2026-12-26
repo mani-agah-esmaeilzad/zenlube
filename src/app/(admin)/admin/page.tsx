@@ -77,6 +77,18 @@ const tabs = [
     description: "تنوع، مشخصات فنی، رسانه، نظرات، سیاست‌ها و روابط کاتالوگ را مدیریت کنید.",
     icon: BoxIcon,
   },
+  { id: "catalog-variants", label: "تنوع‌های محصول", description: "حجم‌ها، SKU، موجودی و قیمت هر تنوع محصول را مدیریت کنید.", icon: BoxIcon },
+  { id: "catalog-attributes", label: "ویژگی‌های فنی", description: "مشخصات فنی قابل فیلتر و مقایسه را مدیریت کنید.", icon: SlidersIcon },
+  { id: "catalog-compatibility", label: "سازگاری خودرو", description: "رابطهٔ تأییدشدهٔ محصول و خودرو را با منبع و بازهٔ تولید مدیریت کنید.", icon: CarIcon },
+  { id: "catalog-recommendations", label: "محصولات مشابه", description: "قواعد و پیشنهادهای دستی محصولات را کنترل کنید.", icon: BoxIcon },
+  { id: "catalog-interactions", label: "تعاملات محصول", description: "نظرات و پرسش‌های محصولات را بررسی و پاسخ دهید.", icon: MessageIcon },
+  { id: "catalog-policies", label: "ارسال و مرجوعی", description: "سیاست‌های قابل اعمال فروشگاه، دسته و محصول را مدیریت کنید.", icon: TruckIcon },
+  { id: "catalog-media", label: "رسانه‌ها", description: "کتابخانهٔ رسانه، بهینه‌سازی، استفاده و متادیتا را مدیریت کنید.", icon: FileTextIcon },
+  { id: "catalog-filters", label: "فیلترهای پیشرفته", description: "فیلترهای دسته‌ای و صفحات SEO ترکیبی را مدیریت کنید.", icon: SlidersIcon },
+  { id: "catalog-guides", label: "راهنمای دسته‌ها", description: "جدول راهنمای بصری و ارتباط دسته‌ها با محتوا را ویرایش کنید.", icon: GridIcon },
+  { id: "catalog-brands", label: "محتوای برندها", description: "محتوا، گواهی‌ها و SEO صفحهٔ برند را مدیریت کنید.", icon: TagIcon },
+  { id: "catalog-vehicles", label: "SEO خودروها", description: "SEO، منبع و مشخصات صفحات خودرو را مدیریت کنید.", icon: CarIcon },
+  { id: "catalog-articles", label: "قابلیت‌های مقاله", description: "TOC، زمان مطالعه، progress و تنظیمات مقاله را کنترل کنید.", icon: FileTextIcon },
   {
     id: "profit",
     label: "سود و بهای خرید",
@@ -352,8 +364,13 @@ async function renderActiveTab(
       return <ProductsTab data={data} />;
     }
     case "catalog-advanced": {
-      const data = await getPhase2TabData();
+      const data = await getPhase2TabData({ query: typeof searchParams.query === "string" ? searchParams.query : null, page: typeof searchParams.page === "string" ? Number(searchParams.page) : 1 });
       return <Phase2CatalogTab data={data} />;
+    }
+    case "catalog-variants": case "catalog-attributes": case "catalog-compatibility": case "catalog-recommendations": case "catalog-interactions": case "catalog-policies": case "catalog-media": case "catalog-filters": case "catalog-guides": case "catalog-brands": case "catalog-vehicles": case "catalog-articles": {
+      const data = await getPhase2TabData({ query: typeof searchParams.query === "string" ? searchParams.query : null, page: typeof searchParams.page === "string" ? Number(searchParams.page) : 1 });
+      const initialSection = ({ "catalog-variants": "variants", "catalog-attributes": "attributes", "catalog-compatibility": "compatibility", "catalog-recommendations": "recommendations", "catalog-interactions": "reviews", "catalog-policies": "policies", "catalog-media": "media", "catalog-filters": "filters", "catalog-guides": "categories", "catalog-brands": "brands", "catalog-vehicles": "cars", "catalog-articles": "articles" } as Record<string, string>)[activeTab] ?? "variants";
+      return <Phase2CatalogTab data={data} initialSection={initialSection} />;
     }
     case "offers": {
       const data = await getSpecialOffersTabData();

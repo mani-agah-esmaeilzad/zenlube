@@ -16,6 +16,7 @@ import { buildPageMetadata } from "@/lib/seo";
 import { applyManagedPageMetadata } from "@/lib/managed-page";
 import { getSchemaPageConfig } from "@/lib/schema-config";
 import { StructuredData } from "@/components/seo/structured-data";
+import { buildFaqStructuredData } from "@/lib/seo";
 
 type BrandPageProps = {
   params: Promise<{ slug: string }>;
@@ -39,7 +40,7 @@ export async function generateMetadata({ params, searchParams }: BrandPageProps)
   const { page } = getPaginationParams(query, { defaultPageSize: 12, maxPageSize: 12 });
   const seo = getBrandSeoContent(brandLanding.brand.slug, brandLanding.brand.name);
 
-  return applyManagedPageMetadata(`/brands/${encodeURIComponent(slug)}`, buildPageMetadata({
+  const metadata = buildPageMetadata({
     pathname: page > 1 ? `/brands/${encodeURIComponent(slug)}?page=${page}` : `/brands/${encodeURIComponent(slug)}`,
     title: page > 1
       ? `خرید محصولات ${brandLanding.brand.name} | صفحه ${page.toLocaleString("fa-IR")} | اویل‌بار`
@@ -47,7 +48,8 @@ export async function generateMetadata({ params, searchParams }: BrandPageProps)
     description: seo.intro,
     imageUrl: brandLanding.brand.imageUrl,
     noindex: page > 1,
-  }));
+  });
+  return applyManagedPageMetadata(`/brands/${encodeURIComponent(slug)}`, brandLanding.brand.noIndex ? { ...metadata, robots: { index: false, follow: true } } : metadata);
 }
 
 export default async function BrandPage({ params, searchParams }: BrandPageProps) {
@@ -75,10 +77,21 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
     description: brandIntro,
     productCount: pageInfo.total,
   });
+  const configuredFaq = Array.isArray(brand.faqItems)
+    ? brand.faqItems.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const faq = item as { question?: unknown; answer?: unknown };
+        return typeof faq.question === "string" && typeof faq.answer === "string" && faq.question.trim() && faq.answer.trim()
+          ? [{ question: faq.question.trim(), answer: faq.answer.trim() }]
+          : [];
+      })
+    : [];
+  const faqItems = configuredFaq.length ? configuredFaq : seo.faq;
 
   return (
     <div className="container-zen space-y-7 py-5 sm:py-6 md:py-8">
       {schemaConfig.enabled ? <StructuredData data={structuredData} /> : null}
+      {schemaConfig.enabled && faqItems.length ? <StructuredData data={buildFaqStructuredData(faqItems)} /> : null}
       {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
       <Breadcrumb items={[{ href: "/", label: "خانه" }, { href: "/brands", label: "برندها" }, { label: brand.name }]} />
 
@@ -153,6 +166,14 @@ export default async function BrandPage({ params, searchParams }: BrandPageProps
       {brand.topContent ? <section className="rounded-2xl border border-border bg-surface p-5 text-sm leading-8 text-text-muted" dangerouslySetInnerHTML={{ __html: brand.topContent }} /> : null}
       {brand.manufacturerInfo || brand.countryOfOrigin || brand.website ? <section className="grid gap-3 border-y border-border py-5 text-sm text-text-muted md:grid-cols-3"><div><b className="block text-text-strong">کشور سازنده</b>{brand.countryOfOrigin ?? "ثبت نشده"}</div><div><b className="block text-text-strong">اطلاعات سازنده</b>{brand.manufacturerInfo ?? "ثبت نشده"}</div>{brand.website ? <a className="text-primary-accent-strong underline" href={brand.website} rel="nofollow noopener" target="_blank">وب‌سایت برند</a> : null}</section> : null}
       {brand.bottomContent ? <section className="rounded-2xl border border-border bg-surface p-5 text-sm leading-8 text-text-muted" dangerouslySetInnerHTML={{ __html: brand.bottomContent }} /> : null}
+
+      {brand.videoUrl || brand.audioUrl || (Array.isArray(brand.faqItems) && brand.faqItems.length) ? (
+        <section className="space-y-4 border-t border-border pt-6">
+          {brand.videoUrl ? <div className="rounded-2xl border border-border bg-white p-5"><h2 className="text-lg font-extrabold text-text-strong">{brand.videoTitle || `ویدیوی معرفی ${brand.name}`}</h2>{brand.videoDescription ? <p className="mt-2 text-sm leading-7 text-text-muted">{brand.videoDescription}</p> : null}<a className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-white" href={brand.videoUrl} rel="nofollow noopener" target="_blank">مشاهده ویدیو</a></div> : null}
+          {brand.audioUrl ? <div className="rounded-2xl border border-border bg-white p-5"><h2 className="text-lg font-extrabold text-text-strong">{brand.audioTitle || `راهنمای صوتی ${brand.name}`}</h2><audio className="mt-3 w-full" controls src={brand.audioUrl} />{brand.audioTranscript ? <details className="mt-3 text-sm text-text-muted"><summary className="cursor-pointer font-bold">متن پیاده‌سازی‌شده</summary><p className="mt-2 leading-7">{brand.audioTranscript}</p></details> : null}</div> : null}
+          {faqItems.length ? <div><h2 className="mb-3 text-lg font-extrabold text-text-strong">سوالات متداول {brand.name}</h2><div className="space-y-2">{faqItems.map((faq, index) => <details className="rounded-xl border border-border bg-white p-4" key={`${faq.question}-${index}`}><summary className="cursor-pointer font-bold">{faq.question}</summary><p className="mt-2 text-sm leading-7 text-text-muted">{faq.answer}</p></details>)}</div></div> : null}
+        </section>
+      ) : null}
 
       <section className="grid gap-6 border-t border-border pt-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-4">

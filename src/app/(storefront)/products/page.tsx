@@ -11,6 +11,8 @@ import { getAllProductsWithFilters, getBrandsWithProductCount, getHighlightedCat
 import type { ProductSort } from "@/lib/data";
 import { buildCollectionMetadata } from "@/lib/seo";
 import { getPaginationParams } from "@/lib/pagination";
+import { ManagedPageSections } from "@/components/content/managed-page-sections";
+import { applyManagedPageMetadata } from "@/lib/managed-page";
 
 type ProductsPageProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -29,11 +31,13 @@ const allowedSorts = sorts.map((item) => item.value);
 export async function generateMetadata({ searchParams }: ProductsPageProps) {
   const params = await searchParams;
   const [categories, brands] = await Promise.all([getHighlightedCategories(), getBrandsWithProductCount()]);
-  const category = categories.find(item => item.slug === params.category);
-  const brand = brands.find(item => item.slug === params.brand);
+  const categoryParam = Array.isArray(params.category) ? params.category[0] : params.category;
+  const brandParam = Array.isArray(params.brand) ? params.brand[0] : params.brand;
+  const category = categories.find(item => item.slug === categoryParam);
+  const brand = brands.find(item => item.slug === brandParam);
   const singleCategory = category && !params.brand;
   const singleBrand = brand && !params.category;
-  return buildCollectionMetadata({
+  const fallback = buildCollectionMetadata({
     pathname: "/products",
     title: singleCategory ? `خرید ${category.name} | اویل‌بار` : singleBrand ? `خرید محصولات ${brand.name} | اویل‌بار` : "خرید روغن موتور، روانکار و مکمل خودرو | اویل‌بار",
     description: singleCategory
@@ -44,16 +48,21 @@ export async function generateMetadata({ searchParams }: ProductsPageProps) {
     maxPageSize: 12,
     indexableFilter: singleCategory ? "category" : singleBrand ? "brand" : undefined,
   });
+  return applyManagedPageMetadata("/products", fallback);
 }
 
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
   const params = await searchParams;
+  const listParam = (key: string) => {
+    const value = params[key];
+    return (Array.isArray(value) ? value : value ? [value] : []).filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+  };
   const search = typeof params.search === "string" ? params.search : undefined;
-  const category = typeof params.category === "string" ? params.category : undefined;
-  const brand = typeof params.brand === "string" ? params.brand : undefined;
+  const category = listParam("category");
+  const brand = listParam("brand");
   const car = typeof params.car === "string" ? params.car : undefined;
-  const viscosity = typeof params.viscosity === "string" ? params.viscosity : undefined;
-  const oilType = typeof params.oilType === "string" ? params.oilType : undefined;
+  const viscosity = listParam("viscosity");
+  const oilType = listParam("oilType");
   const minPrice = typeof params.minPrice === "string" ? Number(params.minPrice) || undefined : undefined;
   const maxPrice = typeof params.maxPrice === "string" ? Number(params.maxPrice) || undefined : undefined;
   const inStock = params.inStock === "1";
@@ -70,14 +79,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
 
   const { items, pageInfo } = productsResult;
   const sortLabel = sorts.find((item) => item.value === sort)?.label ?? sorts[0].label;
-  const categoryName = categories.find((item) => item.slug === category)?.name;
-  const brandName = brands.find((item) => item.slug === brand)?.name;
+  const categoryName = category.length === 1 ? categories.find((item) => item.slug === category[0])?.name : undefined;
+  const brandName = brand.length === 1 ? brands.find((item) => item.slug === brand[0])?.name : undefined;
   const activeFilters = [
     search,
-    categoryName,
-    brandName,
-    viscosity,
-    oilType,
+    categoryName || (category.length > 1 ? `${category.length.toLocaleString("fa-IR")} دسته` : category[0]),
+    brandName || (brand.length > 1 ? `${brand.length.toLocaleString("fa-IR")} برند` : brand[0]),
+    viscosity.length > 1 ? `${viscosity.length.toLocaleString("fa-IR")} گرید` : viscosity[0],
+    oilType.length > 1 ? `${oilType.length.toLocaleString("fa-IR")} نوع روغن` : oilType[0],
     car,
     minPrice ? `از ${minPrice.toLocaleString("fa-IR")}` : null,
     maxPrice ? `تا ${maxPrice.toLocaleString("fa-IR")}` : null,
@@ -90,6 +99,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   return (
     <div className="container-zen py-5 sm:py-6 md:py-8">
       <Breadcrumb items={[{ href: "/", label: "خانه" }, { label: "فروشگاه" }]} />
+      <ManagedPageSections pageKey="/products" position="top" />
 
       <StorefrontPageIntro
         compact
@@ -181,6 +191,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           <Pagination pageInfo={pageInfo} pathname="/products" searchParams={params} />
         </section>
       </form>
+      <div className="mt-8 space-y-6"><ManagedPageSections pageKey="/products" position="bottom" /></div>
     </div>
   );
 }

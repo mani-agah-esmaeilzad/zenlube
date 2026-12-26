@@ -15,11 +15,11 @@ type MobileProductsControlsProps = {
   oilTypes: string[];
   currentSortLabel: string;
   defaults: {
-    brand?: string;
+    brand?: string | string[];
     car?: string;
-    category?: string;
-    viscosity?: string;
-    oilType?: string;
+    category?: string | string[];
+    viscosity?: string | string[];
+    oilType?: string | string[];
     inStock: boolean;
     maxPrice?: number;
     minPrice?: number;
@@ -137,11 +137,11 @@ export function MobileProductsControls({
       >
         <form action="/products" className="space-y-3" id="mobile-products-sort-form" method="get">
           <input name="search" type="hidden" value={defaults.search ?? ""} />
-          <input name="category" type="hidden" value={defaults.category ?? ""} />
-          <input name="brand" type="hidden" value={defaults.brand ?? ""} />
+          {(Array.isArray(defaults.category) ? defaults.category : [defaults.category]).filter(Boolean).map((value) => <input key={`category-${value}`} name="category" type="hidden" value={value} />)}
+          {(Array.isArray(defaults.brand) ? defaults.brand : [defaults.brand]).filter(Boolean).map((value) => <input key={`brand-${value}`} name="brand" type="hidden" value={value} />)}
           <input name="car" type="hidden" value={defaults.car ?? ""} />
-          <input name="viscosity" type="hidden" value={defaults.viscosity ?? ""} />
-          <input name="oilType" type="hidden" value={defaults.oilType ?? ""} />
+          {(Array.isArray(defaults.viscosity) ? defaults.viscosity : [defaults.viscosity]).filter(Boolean).map((value) => <input key={`viscosity-${value}`} name="viscosity" type="hidden" value={value} />)}
+          {(Array.isArray(defaults.oilType) ? defaults.oilType : [defaults.oilType]).filter(Boolean).map((value) => <input key={`oilType-${value}`} name="oilType" type="hidden" value={value} />)}
           <input name="minPrice" type="hidden" value={defaults.minPrice ?? ""} />
           <input name="maxPrice" type="hidden" value={defaults.maxPrice ?? ""} />
           <input name="minRating" type="hidden" value={defaults.minRating ?? ""} />

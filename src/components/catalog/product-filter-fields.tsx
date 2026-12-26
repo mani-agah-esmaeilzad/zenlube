@@ -4,11 +4,11 @@ type ProductFilterFieldsProps = {
   viscosities: string[];
   oilTypes: string[];
   defaults: {
-    brand?: string;
+    brand?: string | string[];
     car?: string;
-    category?: string;
-    viscosity?: string;
-    oilType?: string;
+    category?: string | string[];
+    viscosity?: string | string[];
+    oilType?: string | string[];
     inStock: boolean;
     maxPrice?: number;
     minPrice?: number;
@@ -27,6 +27,7 @@ export function ProductFilterFields({
   defaults,
   includeSearch = true,
 }: ProductFilterFieldsProps) {
+  const selected = (value: string | string[] | undefined) => Array.isArray(value) ? value : value ? [value] : [];
   return (
     <div className="space-y-4">
       {includeSearch ? (
@@ -42,7 +43,7 @@ export function ProductFilterFields({
       ) : null}
 
       <Field label="دسته‌بندی">
-        <select className="input-zen mt-2" defaultValue={defaults.category ?? ""} name="category">
+        <select className="input-zen mt-2" defaultValue={selected(defaults.category)} name="category" multiple size={Math.min(4, categories.length + 1)}>
           <option value="">همه دسته‌ها</option>
           {categories.map((item) => (
             <option key={item.id} value={item.slug}>
@@ -53,7 +54,7 @@ export function ProductFilterFields({
       </Field>
 
       <Field label="برند">
-        <select className="input-zen mt-2" defaultValue={defaults.brand ?? ""} name="brand">
+        <select className="input-zen mt-2" defaultValue={selected(defaults.brand)} name="brand" multiple size={Math.min(4, brands.length + 1)}>
           <option value="">همه برندها</option>
           {brands.map((item) => (
             <option key={item.id} value={item.slug}>
@@ -65,7 +66,7 @@ export function ProductFilterFields({
 
       {viscosities.length ? (
         <Field label="ویسکوزیته">
-          <select className="input-zen mt-2" defaultValue={defaults.viscosity ?? ""} name="viscosity">
+          <select className="input-zen mt-2" defaultValue={selected(defaults.viscosity)} name="viscosity" multiple size={Math.min(4, viscosities.length + 1)}>
             <option value="">همه گریدها</option>
             {viscosities.map((item) => (
               <option key={item} value={item}>
@@ -78,7 +79,7 @@ export function ProductFilterFields({
 
       {oilTypes.length ? (
         <Field label="نوع روغن">
-          <select className="input-zen mt-2" defaultValue={defaults.oilType ?? ""} name="oilType">
+          <select className="input-zen mt-2" defaultValue={selected(defaults.oilType)} name="oilType" multiple size={Math.min(4, oilTypes.length + 1)}>
             <option value="">همه انواع</option>
             {oilTypes.map((item) => (
               <option key={item} value={item}>

@@ -2,6 +2,7 @@ import test from "node:test";
 import { evaluateVehicleCompatibility } from "@/lib/vehicle-compatibility";
 import assert from "node:assert/strict";
 import { calculateReadingMinutes, extractArticleHeadings } from "@/lib/article-features";
+import { normalizeProductFilterValues } from "@/lib/data/products";
 
 test("article headings receive stable unique anchors and levels", () => {
   const headings = extractArticleHeadings("## روغن موتور\nمتن\n### انتخاب روغن\n## روغن موتور");
@@ -27,4 +28,10 @@ test("vehicle compatibility engine rejects conflicting API and accepts verified 
   const conflict = evaluateVehicleCompatibility({ ...base, requirements: { api: ["SN"], acea: ["C5"] } });
   assert.equal(conflict.matches, false);
   assert.equal(conflict.excluded.length, 2);
+});
+
+test("product filters normalize repeated URL values for multi-select filtering", () => {
+  assert.deepEqual(normalizeProductFilterValues([" xado ", "", "aidlube"]), ["xado", "aidlube"]);
+  assert.deepEqual(normalizeProductFilterValues(" 5W-30 "), ["5W-30"]);
+  assert.deepEqual(normalizeProductFilterValues(undefined), []);
 });

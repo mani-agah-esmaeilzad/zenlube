@@ -298,6 +298,16 @@ model Brand {
   canonicalUrl               String?
   noIndex                    Boolean   @default(false)
   sectionSettings            Json?
+  sectionOrder               Json?
+  videoUrl                   String?
+  videoCoverUrl              String?
+  videoTitle                 String?
+  videoDescription           String?   @db.Text
+  videoDurationSeconds       Int?
+  audioUrl                   String?
+  audioTitle                 String?
+  audioDurationSeconds       Int?
+  audioTranscript            String?   @db.Text
   website                    String?
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
@@ -500,44 +510,54 @@ model ProductPromotion {
 }
 
 model Car {
-  id               String               @id @default(cuid())
-  slug             String               @unique
-  manufacturer     String
-  model            String
-  isActive         Boolean              @default(true)
-  generation       String?
-  engineCode       String?
-  engineType       String?
-  yearFrom         Int?
-  yearTo           Int?
-  oilCapacityLit   Decimal?             @db.Decimal(5, 2)
-  viscosity        String?
-  specification    String?
-  imageUrl         String?
-  imageAlt         String?
-  imageTitle       String?
-  seoTitle         String?
-  seoDescription   String?              @db.Text
-  h1               String?
-  canonicalUrl     String?
-  noIndex          Boolean              @default(false)
-  topContent       String?              @db.Text
-  bottomContent    String?              @db.Text
-  technicalSource  String?
-  technicalSpecs   Json?
-  faqItems         Json?
-  customSchemaJson String?              @db.Text
-  previousSlugs    String[]             @default([])
-  overviewDetails  String?              @db.Text
-  engineDetails    String?              @db.Text
-  gearboxDetails   String?              @db.Text
-  maintenanceInfo  String?              @db.Text
-  notebookSections Json?
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
-  productMappings  ProductCar[]
-  maintenanceTasks CarMaintenanceTask[]
-  questions        CarQuestion[]
+  id                   String               @id @default(cuid())
+  slug                 String               @unique
+  manufacturer         String
+  model                String
+  isActive             Boolean              @default(true)
+  generation           String?
+  engineCode           String?
+  engineType           String?
+  yearFrom             Int?
+  yearTo               Int?
+  oilCapacityLit       Decimal?             @db.Decimal(5, 2)
+  viscosity            String?
+  specification        String?
+  imageUrl             String?
+  imageAlt             String?
+  imageTitle           String?
+  seoTitle             String?
+  seoDescription       String?              @db.Text
+  h1                   String?
+  canonicalUrl         String?
+  noIndex              Boolean              @default(false)
+  topContent           String?              @db.Text
+  bottomContent        String?              @db.Text
+  technicalSource      String?
+  technicalSpecs       Json?
+  faqItems             Json?
+  customSchemaJson     String?              @db.Text
+  sectionOrder         Json?
+  videoUrl             String?
+  videoCoverUrl        String?
+  videoTitle           String?
+  videoDescription     String?              @db.Text
+  videoDurationSeconds Int?
+  audioUrl             String?
+  audioTitle           String?
+  audioDurationSeconds Int?
+  audioTranscript      String?              @db.Text
+  previousSlugs        String[]             @default([])
+  overviewDetails      String?              @db.Text
+  engineDetails        String?              @db.Text
+  gearboxDetails       String?              @db.Text
+  maintenanceInfo      String?              @db.Text
+  notebookSections     Json?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  productMappings      ProductCar[]
+  maintenanceTasks     CarMaintenanceTask[]
+  questions            CarQuestion[]
 }
 
 model ProductCar {

@@ -132,11 +132,11 @@ const sortConfig: Record<ProductSort, Prisma.ProductOrderByWithRelationInput[]> 
 
 type ProductFilters = {
   search?: string;
-  category?: string;
-  brand?: string;
+  category?: string | string[];
+  brand?: string | string[];
   car?: string;
-  viscosity?: string;
-  oilType?: string;
+  viscosity?: string | string[];
+  oilType?: string | string[];
   tags?: string[];
   minPrice?: number;
   maxPrice?: number;
@@ -146,6 +146,10 @@ type ProductFilters = {
   pageSize?: number;
   sort?: ProductSort;
 };
+
+export function normalizeProductFilterValues(value?: string | string[]) {
+  return (Array.isArray(value) ? value : value ? [value] : []).map((item) => item.trim()).filter(Boolean);
+}
 
 export async function getProductFilterFacets() {
   return withStorefrontDataFallback(
@@ -221,10 +225,10 @@ export async function getAllProductsWithFilters({
             ],
           }
         : {}),
-      ...(category ? { category: { slug: category } } : {}),
-      ...(brand ? { brand: { slug: brand } } : {}),
-      ...(viscosity ? { viscosity } : {}),
-      ...(oilType ? { oilType } : {}),
+      ...(normalizeProductFilterValues(category).length ? { category: { slug: { in: normalizeProductFilterValues(category) } } } : {}),
+      ...(normalizeProductFilterValues(brand).length ? { brand: { slug: { in: normalizeProductFilterValues(brand) } } } : {}),
+      ...(normalizeProductFilterValues(viscosity).length ? { viscosity: { in: normalizeProductFilterValues(viscosity) } } : {}),
+      ...(normalizeProductFilterValues(oilType).length ? { oilType: { in: normalizeProductFilterValues(oilType) } } : {}),
       ...(car
         ? {
             carMappings: {

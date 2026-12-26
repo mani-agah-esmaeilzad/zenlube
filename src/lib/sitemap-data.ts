@@ -22,9 +22,12 @@ export async function buildSitemapData() {
     prisma.blogPost.findMany({ where: { status: "PUBLISHED", publishedAt: { lte: new Date() } }, select: { slug: true, updatedAt: true }, orderBy: { publishedAt: "desc" } }),
     getSeoConfig(),
   ]);
+  // Filter landings are optional in older test fixtures and during a safe
+  // migration rollout; a missing table must never take down the sitemap.
+  const filterLandings = await prisma.productFilterLanding.findMany({ where: { isPublished: true, noIndex: false }, select: { slug: true, updatedAt: true }, orderBy: { slug: "asc" } }).catch(() => [] as Array<{ slug: string; updatedAt: Date }>);
   const reasons: Record<string, number> = {};
   const excluded = (reason: string) => { reasons[reason] = (reasons[reason] || 0) + 1; };
-  if (seoConfig.enabled === false) return { entries: [] as MetadataRoute.Sitemap, stats: { included: 0, excluded: products.length + categories.length + brands.length + cars.length + posts.length, reasons: { disabled: products.length + categories.length + brands.length + cars.length + posts.length } } satisfies SitemapStats };
+  if (seoConfig.enabled === false) return { entries: [] as MetadataRoute.Sitemap, stats: { included: 0, excluded: products.length + categories.length + brands.length + cars.length + posts.length + filterLandings.length, reasons: { disabled: products.length + categories.length + brands.length + cars.length + posts.length + filterLandings.length } } satisfies SitemapStats };
   const categoryDates = new Map(categories.map((category) => [category.id, category.updatedAt]));
   const brandDates = new Map(brands.map((brand) => [brand.id, brand.updatedAt]));
   for (const product of products) {
@@ -56,5 +59,6 @@ export async function buildSitemapData() {
   else excluded("cars-disabled");
   if (seoConfig.includeArticles !== false) entries.push(...posts.map((post) => ({ url: `${SITE_URL}/blog/${encodeURIComponent(post.slug)}`, lastModified: post.updatedAt, changeFrequency: "monthly" as const, priority: 0.5 })));
   else excluded("articles-disabled");
+  entries.push(...filterLandings.map((landing) => ({ url: `${SITE_URL}/products/landing/${encodeURIComponent(landing.slug)}`, lastModified: landing.updatedAt, changeFrequency: "weekly" as const, priority: 0.55 })));
   return { entries, stats: { included: entries.length, excluded: Object.values(reasons).reduce((sum, value) => sum + value, 0), reasons } satisfies SitemapStats };
 }

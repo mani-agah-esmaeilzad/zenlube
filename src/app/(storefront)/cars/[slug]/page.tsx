@@ -19,6 +19,7 @@ import {
   buildBreadcrumbStructuredData,
   buildCarPageMetadata,
   buildCarPageStructuredData,
+  buildFaqStructuredData,
   SITE_URL,
 } from "@/lib/seo";
 import { applyManagedPageMetadata } from "@/lib/managed-page";
@@ -58,7 +59,8 @@ export async function generateMetadata({ params }: CarPageProps) {
   const car = await getCarBySlug(slug);
 
   if (!car) return { title: "خودرو یافت نشد", robots: { index: false, follow: true } };
-  return applyManagedPageMetadata(`/cars/${encodeURIComponent(slug)}`, buildCarPageMetadata(car));
+  const metadata = buildCarPageMetadata(car);
+  return applyManagedPageMetadata(`/cars/${encodeURIComponent(slug)}`, car.noIndex ? { ...metadata, robots: { index: false, follow: true } } : metadata);
 }
 
 export default async function CarDetailPage({ params }: CarPageProps) {
@@ -78,6 +80,15 @@ export default async function CarDetailPage({ params }: CarPageProps) {
   const oilCapacity = resolveCarOilCapacityLabel(car);
   const productLookup = new Map(car.productMappings.map(({ product }) => [product.slug, product] as const));
   const dateFormatter = new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "2-digit", day: "2-digit" });
+  const configuredFaq = Array.isArray(car.faqItems)
+    ? car.faqItems.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const faq = item as { question?: unknown; answer?: unknown };
+        return typeof faq.question === "string" && typeof faq.answer === "string" && faq.question.trim() && faq.answer.trim()
+          ? [{ question: faq.question.trim(), answer: faq.answer.trim() }]
+          : [];
+      })
+    : [];
 
   const maintenanceTasks = (car.maintenanceTasks ?? []).map((task) => ({
     id: task.id,
@@ -173,6 +184,7 @@ export default async function CarDetailPage({ params }: CarPageProps) {
         { name: title, url: `${SITE_URL}/cars/${encodeURIComponent(car.slug)}` },
       ])} /> : null}
       {schemaConfig.enabled ? <StructuredData data={buildCarPageStructuredData(car)} /> : null}
+      {schemaConfig.enabled && configuredFaq.length ? <StructuredData data={buildFaqStructuredData(configuredFaq)} /> : null}
       {schemaConfig.enabled && schemaConfig.customJson ? <StructuredData data={JSON.parse(schemaConfig.customJson)} /> : null}
       <EngagementTracker entityType="car" entityId={car.id} eventType="notebook_view" metadata={{ slug: car.slug }} />
 
@@ -210,6 +222,14 @@ export default async function CarDetailPage({ params }: CarPageProps) {
       </section>
 
       {car.topContent ? <section className="rounded-2xl border border-border bg-surface p-5 text-sm leading-8 text-text-muted" dangerouslySetInnerHTML={{ __html: sanitizeManagedHtml(car.topContent) }} /> : null}
+
+      {car.videoUrl || car.audioUrl || configuredFaq.length ? (
+        <section className="space-y-4 border-y border-border py-6">
+          {car.videoUrl ? <div className="rounded-2xl border border-border bg-white p-5"><h2 className="text-lg font-extrabold text-text-strong">{car.videoTitle || `ویدیوی راهنمای ${title}`}</h2>{car.videoDescription ? <p className="mt-2 text-sm leading-7 text-text-muted">{car.videoDescription}</p> : null}<a className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-white" href={car.videoUrl} rel="nofollow noopener" target="_blank">مشاهده ویدیو</a></div> : null}
+          {car.audioUrl ? <div className="rounded-2xl border border-border bg-white p-5"><h2 className="text-lg font-extrabold text-text-strong">{car.audioTitle || `راهنمای صوتی ${title}`}</h2><audio className="mt-3 w-full" controls src={car.audioUrl} />{car.audioTranscript ? <details className="mt-3 text-sm text-text-muted"><summary className="cursor-pointer font-bold">متن پیاده‌سازی‌شده</summary><p className="mt-2 leading-7">{car.audioTranscript}</p></details> : null}</div> : null}
+          {configuredFaq.length ? <div><h2 className="mb-3 text-lg font-extrabold text-text-strong">سوالات متداول {title}</h2><div className="space-y-2">{configuredFaq.map((faq, index) => <details className="rounded-xl border border-border bg-white p-4" key={`${faq.question}-${index}`}><summary className="cursor-pointer font-bold">{faq.question}</summary><p className="mt-2 text-sm leading-7 text-text-muted">{faq.answer}</p></details>)}</div></div> : null}
+        </section>
+      ) : null}
 
       <section className="space-y-5">
         <div className="border-b border-border pb-6">
